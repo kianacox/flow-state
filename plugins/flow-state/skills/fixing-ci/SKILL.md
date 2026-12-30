@@ -119,4 +119,4 @@ Use these short sections. Leave out a section that has nothing in it.
 - **Fixed**: check, class and fix, with the commit SHA. Name the PR for each Base fix.
 - **Not fixed**: Flaky, Infra or blocked failures, each with the reason and a link.
 - **Recommendations**: the ranked list from step 8.
-- **Hand-off**: when CI is green, write "CI is green on `<head sha>`. Later CI events on this PR go to Claude Code's built-in Auto-fix feature."
+- **Hand-off**: when CI is green, write "CI is green on `<head sha>`. Later CI events on this PR go to Claude Code's built-in Auto-fix feature, when it is on for this PR. Auto-fix needs the Claude GitHub App on the repo."

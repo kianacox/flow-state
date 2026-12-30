@@ -3,8 +3,7 @@
   "name": "flow-state",
   "description": "Grill, spec, slice and ship: Claude Code skills that turn an idea into small, reviewed, green pull requests, locally or in cloud sessions.",
   "owner": {
-    "name": "Kiana Cox",
-    "email": "inkmetrics@gmail.com"
+    "name": "Kiana Cox"
   },
   "plugins": [
     {

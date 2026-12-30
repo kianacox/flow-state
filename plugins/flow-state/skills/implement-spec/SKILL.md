@@ -108,7 +108,7 @@ Check each PR's CI state fresh, then report to the user:
   2. If GitHub did not retarget each PR based on it onto the default branch, retarget it: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`.
   3. If a PR shows conflicts after the merge, run `/flow-state:fixing-merge-conflicts` on it.
   4. Repeat with the next PR.
-- **After this run.** The built-in Auto-fix feature handles later CI events on these PRs. Fix conflicts that appear after merges with `/flow-state:fixing-merge-conflicts`.
+- **After this run.** The built-in Auto-fix feature handles later CI events on these PRs when it is on. It needs the Claude GitHub App on the repo. Fix conflicts that appear after merges with `/flow-state:fixing-merge-conflicts`.
 - Changing a lower PR ripples into every PR above it, so tell reviewers before doing it.
 
 Then remove every slice worktree with `git worktree remove <slice worktree>`.
