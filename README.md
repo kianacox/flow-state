@@ -296,7 +296,7 @@ Found a bug, or have an idea? [Open a GitHub issue](https://github.com/kianacox/
 
 ## Credits
 
-- `pr`: I took the Summary section's visuals and guidance from [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md) skill in [humanlayer/skills](https://github.com/humanlayer/skills) (MIT). See `plugins/flow-state/skills/pr/CREDITS.md`.
+- `pr`: I took the Summary section's visuals and guidance from [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md) skill in [humanlayer/skills](https://github.com/humanlayer/skills) (MIT). I adapted other parts from Matt Pocock's `pr` skill. See `plugins/flow-state/skills/pr/CREDITS.md`.
 - `WORKER.md` and `implement-spec`'s comment sweep: I adapted the worker rules, the proof levels and the comment rules from [Lauren Tan](https://github.com/poteto)'s [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT): `poteto-mode`, `blast-radius`, `no-comments` and the `comment-sicko` agent.
 - I adapted the other skills from [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT).
 
