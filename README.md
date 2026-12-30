@@ -226,11 +226,11 @@ flow-state collects no data and sends nothing to any service of its own. It has 
 - **GitHub:** the skills read and write issues, sub-issues, pull requests, comments, check runs, rulesets and repo settings through `gh api` (REST), as the signed-in user. They act only on the repo you work in.
 - **git:** the skills make branches, worktrees, commits and pushes. They push with `--force-with-lease` only to slice branches, never to the default branch. They never merge.
 - **Your repo's commands:** the skills run the install, lint, typecheck and test commands that your repo defines. These can download packages from the hosts your repo uses.
-- **Bundled scripts:** small bash scripts in `plugins/flow-state/skills/*/scripts/`. You can read every line. They make no network calls.
-- **Claude Code settings in your repo:** `setting-up-repo` writes `.claude/settings.json` in the target repo, but only after you approve it. It adds:
-  - a `SessionStart` hook that runs your agreed install command in cloud sessions only (`CLAUDE_CODE_REMOTE=true`);
+- **Bundled scripts:** small bash scripts in `plugins/flow-state/skills/*/scripts/`. You can read every line. They make no network calls of their own.
+- **Claude Code settings in your repo:** `setting-up-repo` writes `.claude/settings.json` in the target repo, but only after you approve it. It copies the hook scripts to `.claude/hooks/`, and the commit message check to `scripts/check-commit-msg.sh`. It adds:
+  - a `SessionStart` hook that runs only the install and hook activation commands you agreed, in cloud sessions only (`CLAUDE_CODE_REMOTE=true`). These commands can download from your package hosts;
   - a `PreToolUse` hook that blocks dangerous git commands: a force push to or deletion of the default branch, `git reset --hard` and `git clean -f`.
-- **GitHub settings:** `setting-up-repo` adds a branch ruleset and sets the default workflow token to read-only, but only when you say yes.
+- **GitHub settings:** `setting-up-repo` adds a branch ruleset and sets the default workflow token to read-only, each only when you say yes to it. For a new repo, it creates the GitHub repo only after you confirm the owner, name and visibility.
 
 ## Feedback
 

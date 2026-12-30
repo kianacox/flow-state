@@ -3,24 +3,21 @@ set -o pipefail
 
 readonly EXIT_BLOCK=2
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: test-guardrails.sh <path-to-block-dangerous-git.sh> [default-branch]" >&2
+if [[ $# -ne 1 ]]; then
+  echo "usage: test-guardrails.sh <path-to-block-dangerous-git.sh>" >&2
   exit 3
 fi
 
 readonly hook=$1
-default_branch=${2:-}
-if [[ -z $default_branch ]]; then
-  origin_head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
-  default_branch=${origin_head#origin/}
-  default_branch=${default_branch:-main}
-fi
+origin_head=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null)
+default_branch=${origin_head#origin/}
+default_branch=${default_branch:-main}
 readonly default_branch
 
 failures=0
 
 run_hook() {
-  printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" | bash "$hook" 2>/dev/null
+  printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" | CLAUDE_PROJECT_DIR=$PWD bash "$hook" 2>/dev/null
 }
 
 expect_blocked() {

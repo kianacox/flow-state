@@ -20,14 +20,9 @@ report_failure() {
   failed_steps+=("$1")
 }
 
-expand_home() {
-  printf '%s\n' "${1/#\~/$HOME}"
-}
-
 add_dirs_to_session_path() {
   local dir
   for dir in "${SESSION_PATH_DIRS[@]}"; do
-    dir=$(expand_home "$dir")
     export PATH="$dir:$PATH"
     [[ -n ${CLAUDE_ENV_FILE:-} ]] && echo "export PATH=\"$dir:\$PATH\"" >>"$CLAUDE_ENV_FILE"
   done

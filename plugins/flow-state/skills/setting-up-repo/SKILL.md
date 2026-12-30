@@ -48,7 +48,7 @@ Run `flow-state:grilling` with the Skill tool. Give it these topics as the desig
 | 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests). New repos: how lefthook is installed, and the command that activates it ([`references/hooks.md`](references/hooks.md#hook-tool)) | 7, 11 |
 | 7 | Coding-standards judgement calls: naming, errors, module boundaries, comments | 2 |
 | 8 | What agents must never do in this repo | 1 |
-| 9 | Guardrails and branch protection. Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) | 12–14 |
+| 9 | Guardrails, branch protection and the workflow token. Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
 
 - **New path:** all topics.
 - **Existing path:** only the topics the gaps open.
@@ -61,7 +61,7 @@ Recommended answers for topics 1–4:
 
 Do not ask about a glossary or ADRs. `flow-state:domain-modeling` creates them later.
 
-**Done when:** the user has confirmed the grilling summary. The ruleset is approved only when the user said yes to it in topic 9.
+**Done when:** the user has confirmed the grilling summary. The ruleset and the workflow token setting are each approved only when the user said yes to it in topic 9.
 
 ## 4. Build
 
@@ -100,18 +100,20 @@ Run each check and fix what fails before you go on:
 
 ### New path
 
+When `git remote get-url origin` already gives a GitHub repo, skip steps 1 and 2, and push to it in step 3 with no `git remote add`.
+
 1. Propose the owner (the signed-in user from `gh api user --jq .login`, or an org), the name (the folder name) and the visibility (private). End the turn and wait for the user to confirm.
-2. Create the repo. Do not use `gh repo create`.
+2. Create the repo. Do not use `gh repo create`. Set `private` to `false` only when the user chose public.
    - For the user: `gh api user/repos -f name=<name> -F private=true --jq .clone_url`
    - For an org: `gh api orgs/<org>/repos -f name=<name> -F private=true --jq .clone_url`
-3. `git remote add origin <clone url>`, `git push -u origin main`, then `git remote set-head origin --auto` so the guardrails hook finds the default branch. The push runs the pre-push hook.
-4. Set the workflow token to read, and apply the ruleset when the user approved it ([`references/guardrails.md`](references/guardrails.md)). The first push must come before the ruleset.
+3. `git remote add origin <clone url>`, `git push -u origin <branch from build step 1>`, then `git remote set-head origin --auto` so the guardrails hook finds the default branch. The push runs the pre-push hook.
+4. Apply each setting the user approved in topic 9, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). The first push must come before the ruleset.
 
 ### Existing path
 
 1. Open the PR with `flow-state:pr`, on its **Open it** path.
-2. Wait for the CI check to report on the PR head. Use its name in the ruleset.
-3. Set the workflow token to read, and apply the ruleset when the user approved it ([`references/guardrails.md`](references/guardrails.md)).
+2. Wait for the CI check to report on the PR head. Poll `gh api repos/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status] | @tsv'` in a short sleep loop. Use the CI job's name in the ruleset.
+3. Apply each setting the user approved, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)).
 
 **Done when:** the repo or PR URL is printed, and each approved GitHub setting is confirmed by its read-back call.
 

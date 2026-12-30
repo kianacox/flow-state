@@ -131,7 +131,7 @@ Copy this skill's `scripts/session-start.sh` to `.claude/hooks/session-start.sh`
 |---|---|
 | `INSTALL_COMMAND` | The agreed install, as one shell command: the toolchain install, then the locked dependency install. When it needs more than one line, write it to `.claude/hooks/install.sh` and set `INSTALL_COMMAND="bash .claude/hooks/install.sh"` |
 | `ACTIVATE_HOOKS_COMMAND` | The agreed activation, for example `lefthook install` through the package manager. Leave it empty when the install already activates the hooks |
-| `SESSION_PATH_DIRS` | Folders the install puts tools in that are not on `PATH`, for example a toolchain manager's `bin` folder. `~` is allowed. Empty when none |
+| `SESSION_PATH_DIRS` | Folders the install puts tools in that are not on `PATH`, for example a toolchain manager's `bin` folder. Write each as `"$HOME/<path>"`, in double quotes. Empty when none |
 | `INSTALL_INPUTS` | Every file the install reads: the lockfile, the manifest, the toolchain file, the hook config, and `.claude/hooks/install.sh` when present. Keep `.claude/hooks/session-start.sh` first |
 
 The script exits at once unless `CLAUDE_CODE_REMOTE=true`. In a cloud session, it adds `SESSION_PATH_DIRS` to the session `PATH`, runs the two commands, and prints one line. Claude reads that line as session context. A failed command shows as `Session setup FAILED for: <command>`, and the script still exits 0, so the session starts. When every file in `INSTALL_INPUTS` is unchanged since the last good run, it skips the commands.
@@ -158,4 +158,4 @@ Add the hook to `.claude/settings.json`. Merge into existing `hooks`; keep every
 }
 ```
 
-Cloud sessions pre-install common language runtimes and package managers, plus git, gh and jq. A tool that is not pre-installed must come from the agreed install. The install needs network access to the hosts it downloads from. The default **Limited** network level allows the common package registries. A toolchain download from another host may need the user to allow that host in the environment settings; say so in the report.
+Cloud sessions pre-install common language runtimes and package managers, plus git and gh. A tool that is not pre-installed must come from the agreed install. The install needs network access to the hosts it downloads from. The default **Limited** network level allows the common package registries. A toolchain download from another host may need the user to allow that host in the environment settings; say so in the report.

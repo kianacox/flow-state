@@ -19,7 +19,7 @@ It allows `--force-with-lease` and `--force` to every other branch: `flow-state:
 
 It finds the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and falls back to `main`. It makes no network call. When `origin/HEAD` is not set in a clone, set it once with `git remote set-head origin --auto`.
 
-It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present (cloud sessions have it), and with a bash pattern match when not.
+It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present, and with a bash pattern match when not.
 
 On a block it exits 2 and writes the reason to stderr. Claude Code shows the reason to the agent.
 
@@ -103,7 +103,7 @@ Classic branch protection may also exist (`gh api repos/<repo>/branches/<default
 
 ## Workflow token
 
-Set the default `GITHUB_TOKEN` permission to read:
+Offer it in interview topic 9. Apply it only after the user says yes to it. Set the default `GITHUB_TOKEN` permission to read:
 
 ```sh
 gh api -X PUT repos/<repo>/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
