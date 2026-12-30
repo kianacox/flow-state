@@ -10,14 +10,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install -g @anthropic-ai/claude-code
       - run: claude plugin validate .
+      - run: claude plugin validate plugins/flow-state --profile directory --strict
       - name: Block GraphQL-only gh commands
         run: |
           if grep -rnE 'gh (pr|issue|stack)( |$|`)|gh repo view|gh api graphql' plugins/ | grep -viE 'never|forbid|do not|blocked|reject'; then
             echo "Use gh api REST: cloud sessions reject GraphQL." >&2
             exit 1
           fi
+      - name: Require a version bump when plugins/ changes
+        if: github.event_name == 'pull_request'
+        run: bash .github/scripts/check-version-bump.sh "${{ github.event.pull_request.base.sha }}"

@@ -1,0 +1,81 @@
+# Guidance files
+
+The guidance file is the always-loaded context for every agent in the repo. Every line costs on every turn. Keep it to **pointers**.
+
+## Layout
+
+- **New repo:** write the content to `AGENTS.md`. Write `CLAUDE.md` with one line: `@AGENTS.md`.
+- **Existing repo:** keep the current layout. Edit the file that holds the content. When only `CLAUDE.md` exists, edit `CLAUDE.md`. Create `AGENTS.md` only when neither file exists.
+
+## What goes in
+
+Only what the agent cannot find by looking:
+
+- **Commands**: the four checks and the install command, as the root script names. The scripts themselves stay in the manifest.
+- **Docs**: one line per doc, with the condition to read it.
+- **Never**: what agents must never do in this repo. Phrase each line with its positive target first.
+
+What stays out: dependency lists, versions, config values, the directory tree, lint rules. The manifest, the configs and the file system hold them. A copy goes stale.
+
+## `AGENTS.md` template
+
+Fill it from the interview. Remove a line that does not apply.
+
+```markdown
+# Agent guide
+
+## Commands
+
+Run every command from the repo root.
+
+- Install: `pnpm install`
+- Format: `pnpm format`
+- Check before you push: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
+
+The git hooks run the same checks. CI runs them again on every PR.
+
+## Docs
+
+- Read `docs/CODING_STANDARDS.md` before you write or review code.
+- Read `GLOSSARY.md` for the domain terms, when it exists.
+- Read `docs/adr/` before you change a decision it records, when it exists.
+
+## Never
+
+- Commit through the git hooks. Never pass `--no-verify`.
+- Write Conventional Commit messages. Allowed types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`.
+- Change dependencies only with the package manager, so the lockfile stays in step.
+- <repo-specific line from interview topic 8>
+```
+
+## `docs/CODING_STANDARDS.md` template
+
+Judgement calls only: the rules a reviewer applies and no tool can check. `flow-state:code-review` reads this file for its Standards axis and skips what tooling enforces. A rule that a linter, formatter or type checker can enforce goes into that tool's config instead.
+
+```markdown
+# Coding standards
+
+These are the judgement calls. The formatter, linter and type checker enforce the mechanical rules; their configs are the source of truth for those.
+
+## Naming
+
+- <from interview topic 7, for example: name a function for what it returns, not how it works>
+
+## Errors
+
+- <for example: return a typed result for expected failures; throw only for programmer errors>
+
+## Module boundaries
+
+- <for example: a feature folder exports through its index file only>
+
+## Comments
+
+- <for example: names, types and small functions carry the meaning. Write a comment only for a why the code cannot express>
+```
+
+Keep each rule to one line, with an example when the rule is not obvious.
+
+## Legacy `CONTEXT.md`
+
+On the existing path, when `CONTEXT.md` exists and `GLOSSARY.md` does not, rename it: `git mv CONTEXT.md GLOSSARY.md`. Do the same for `CONTEXT-MAP.md` → `GLOSSARY-MAP.md`. Update every reference to the old names (`git grep -n CONTEXT`).

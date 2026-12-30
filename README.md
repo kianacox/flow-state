@@ -15,12 +15,17 @@ You need Claude Code, git, and the [`gh`](https://cli.github.com/) CLI, signed i
    /plugin marketplace add kianacox/flow-state
    /plugin install flow-state@flow-state
    ```
-2. Open Claude Code in your repo, and run:
+2. Open Claude Code in your repo. When the repo is new, or has no hooks, CI or `AGENTS.md` yet, run:
+   ```
+   /flow-state:setting-up-repo
+   ```
+   Claude checks the repo, asks about your stack and rules, and adds what is missing.
+3. Run:
    ```
    /flow-state:grilling <your idea>
    ```
    Claude asks you questions until the plan has no open decisions.
-3. When the grilling is done, run `/flow-state:to-spec`. It writes the spec as a GitHub issue. Then continue with [the core flow](#the-core-flow).
+4. When the grilling is done, run `/flow-state:to-spec`. It writes the spec as a GitHub issue. Then continue with [the core flow](#the-core-flow).
 
 To use the plugin in cloud sessions, see [Install](#install).
 
@@ -114,6 +119,12 @@ All GitHub calls use `gh api` with REST endpoints. The skills never use `gh pr`,
 
 Claude starts these skills when they fit the task. To start one yourself, type `/flow-state:<skill>`. The **Needs** column lists what a skill needs on top of the [requirements](#requirements).
 
+### Setup
+
+| Skill | What it does | Needs |
+|---|---|---|
+| `setting-up-repo` | Makes a repo ready for agents. For a new repo, it scaffolds the stack and creates the GitHub repo. For an existing repo, it shows a gap table, waits for your approval, and opens one PR. It adds git hooks, Conventional Commits, CI, `AGENTS.md`, coding standards, cloud-session setup, git guardrails and a branch ruleset | Admin rights on the repo, for the ruleset and the workflow token setting |
+
 ### Plan
 
 | Skill | What it does | Needs |
@@ -193,7 +204,7 @@ They start empty. `domain-modeling` creates each file the first time a term is r
 
 ## Updating
 
-Each commit to `main` is a new version. To get it, run:
+Each release has a [semantic version](https://semver.org/) in `plugins/flow-state/.claude-plugin/plugin.json`. Claude Code updates the plugin only when this version changes. To get the latest release, run:
 
 ```
 /plugin marketplace update flow-state
