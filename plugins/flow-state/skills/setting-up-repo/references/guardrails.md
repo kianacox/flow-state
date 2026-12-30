@@ -21,7 +21,7 @@ It allows `--force-with-lease` and `--force` to every other branch that the comm
 
 It finds the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and falls back to both `main` and `master`. It makes no network call. When the repo has an `origin`, run `git remote set-head origin --auto` before you test the hook, on the new path and on the existing path.
 
-It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present, and with a bash pattern match when not. When it cannot read the command, it blocks. It also blocks text that only mentions a dangerous command, for example `echo "git reset --hard"`.
+It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present, and with a bash pattern match when not. When it cannot read the command, it blocks. It can also block text that only mentions a dangerous command, for example `echo "git reset --hard"`. In a force push, write the branch name and the lease SHA out in full: a `$(... HEAD)` in the command reads as an unnamed branch.
 
 On a block it exits 2 and writes the reason to stderr. Claude Code shows the reason to the agent.
 

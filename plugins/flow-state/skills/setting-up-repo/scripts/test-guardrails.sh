@@ -29,7 +29,7 @@ payload_for() {
 }
 
 check_exit_code() {
-  local expected=$1 label=$2 payload=$3 status
+  local expected=$1 label=${2//$'\n'/ } payload=$3 status
   printf '%s' "$payload" | CLAUDE_PROJECT_DIR=$PWD bash "$hook" 2>/dev/null
   status=$?
   if [[ $status -eq $expected ]]; then
@@ -112,6 +112,9 @@ expect_blocked "git push --force 2>/dev/null"
 expect_blocked "git push --force-with-lease origin"
 expect_blocked "git push -f origin HEAD"
 expect_blocked "git push -f origin @"
+expect_blocked $'Set-Location C:\\repo\\\ngit reset --hard'
+expect_blocked $'# files are in C:\\repo\\\ngit reset --hard'
+expect_blocked $'g\\\nit reset --hard'
 expect_payload_blocked ''
 expect_payload_blocked 'not json'
 expect_payload_blocked '{"tool_name":"Bash","tool_input":{}}'
@@ -128,6 +131,8 @@ expect_allowed "git push"
 expect_allowed "git push origin HEAD"
 expect_allowed "git push -f origin feature/main"
 expect_allowed "git push -f origin 12-14-add-filter 2>/dev/null"
+expect_allowed 'git push --force-with-lease origin 12-14-add-filter *> $null'
+expect_allowed 'git branch -d old-feature *> $null'
 expect_allowed "git push origin 'refs/heads/*'"
 expect_allowed 'git commit -m "fix: keep the list order"'
 expect_allowed "git push --force-with-lease origin 12-14-add-filter"

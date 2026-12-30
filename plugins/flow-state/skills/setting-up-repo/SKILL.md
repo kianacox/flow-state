@@ -56,7 +56,7 @@ Before you ask topic 9, check that rulesets are available ([`references/guardrai
 | 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests). New repos, and existing repos with no hook tool: how lefthook is installed, and the command that activates it ([`references/hooks.md`](references/hooks.md#hook-tool)) | 7, 11 |
 | 7 | Coding-standards judgement calls: naming, errors, module boundaries, comments | 2 |
 | 8 | What agents must never do in this repo | 1 |
-| 9 | Guardrails, branch protection and the workflow token. Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
+| 9 | Guardrails, branch protection and the workflow token. Tell the user [what the hook cannot stop](references/guardrails.md). Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
 
 - **New path:** all topics.
 - **Existing path:** only the topics the gaps open.

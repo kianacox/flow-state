@@ -9,7 +9,7 @@ readonly UNNAMED_BRANCH=HEAD
 repo_dir=${CLAUDE_PROJECT_DIR:-.}
 
 decode_json_string() {
-  local value=$1 escaped_backslash=$'\x01' character
+  local value=$1 escaped_backslash=$'\x02' character
   value=${value//\\\\/$escaped_backslash}
   while [[ $value =~ \\u00([0-7][0-9a-fA-F]) ]]; do
     printf -v character "\\x${BASH_REMATCH[1]}"
@@ -60,7 +60,7 @@ join_continued_lines() {
 
 remove_redirects() {
   sed -E \
-    -e 's/(^|[[:space:]])[0-9&]+[<>]+&?[[:space:]]*[^][:space:];|&()`<>]*/ /g' \
+    -e 's/(^|[[:space:]])[0-9&*]+[<>]+&?[[:space:]]*[^][:space:];|&()`<>]*/ /g' \
     -e 's/[<>]+&?[[:space:]]*[^][:space:];|&()`<>]*/ /g'
 }
 
@@ -77,10 +77,22 @@ split_into_segments() {
 }
 
 every_reading_of() {
-  local text
-  text=$(join_continued_lines "$1")
-  printf '%s\n' "$text" | remove_redirects | split_into_segments
-  printf '%s\n' "$text" | collapse_quoted_phrases | remove_redirects | split_into_segments
+  local as_written=$1 joined
+  joined=$(join_continued_lines "$as_written")
+  {
+    printf '%s\n' "$as_written" "$joined"
+    printf '%s\n' "$joined" | collapse_quoted_phrases
+  } | remove_redirects | split_into_segments
+}
+
+can_name_git() {
+  local characters_git_can_hide_behind=$'["\'\\\\`\r\n]'
+  [[ ${1//$characters_git_can_hide_behind/} == *git* ]]
+}
+
+matches_ref_pattern() {
+  local ref=$1 pattern=$2
+  [[ $ref == $pattern ]]
 }
 
 is_protected() {
@@ -88,7 +100,8 @@ is_protected() {
   ref=${ref#refs/}
   ref=${ref#heads/}
   for branch in "${protected_branches[@]}"; do
-    [[ $branch == $ref || heads/$branch == $ref ]] && return 0
+    matches_ref_pattern "$branch" "$ref" && return 0
+    matches_ref_pattern "heads/$branch" "$ref" && return 0
   done
   return 1
 }
@@ -159,12 +172,13 @@ check_push() {
         local lease=${arg#--force-with-lease=}
         check_force_target "${lease%%:*}"
         ;;
-      --f | --fo | --for | --forc | --force*) forces=true ;;
+      --force*) forces=true ;;
       --all | --branches) pushes_everything=true ;;
       -o | --push-option | --repo | --receive-pack | --exec) skip_next=true ;;
       --*)
         abbreviates "$arg" --mirror && block "git push --mirror can overwrite and delete the default branch"
         abbreviates "$arg" --delete && deletes=true
+        abbreviates "$arg" --force && forces=true
         ;;
       -*)
         is_short_flag_cluster_with "$arg" f && forces=true
@@ -234,6 +248,7 @@ check_git_segment() {
 main() {
   local tool_command
   tool_command=$(read_tool_command) || block "the hook could not read the command"
+  can_name_git "$tool_command" || exit "$EXIT_ALLOW"
 
   find_protected_branches
 

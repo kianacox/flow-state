@@ -37,7 +37,7 @@ Do the steps in order. Each step ends on its completion criterion.
    It polls the check runs and the combined commit status until no check is pending. It waits at least 1 minute and needs two equal polls in a row, so a check that registers late still counts. Then it prints one line per failed or pending check (name and link) and a `result:` line. You are notified when it exits. Its exit codes:
    - `0`: every check passed (`result: green`). Go to step 9.
    - `1`: one or more checks failed. Go to step 2.
-   - `2`: timeout after 30 minutes. Report the pending checks and stop.
+   - `2`: timeout after 30 minutes. Report the pending checks and stop. When the output shows failed GitHub API calls and no checks, report that instead.
    - `4`: no check reported in 2 minutes (`result: no-checks`). This is not green. Report "no CI ran" and stop.
    - Any other code: the script failed. Report its output and stop. Never read it as a CI result.
 
