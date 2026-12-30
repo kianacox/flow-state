@@ -1,0 +1,149 @@
+---
+name: fixing-merge-conflicts
+description: Rebase a PR onto its base, resolve the merge conflicts by the spec's intent, verify, force-push with a lease, and cascade the rebase up the stack. Use when a PR has merge conflicts, when a lower PR of a stack has merged or changed, or when the user asks to fix, resolve or rebase conflicts on a PR.
+---
+
+# Fixing merge conflicts
+
+Input: a PR number or URL, and an optional `update`. With no PR, use the PR for the current branch. `update` means: rebase the PR when it is only behind its base, too. The cascade in step 7 and `flow-state:fixing-ci` use it.
+
+Use the GitHub REST API through `gh api` only. Do not use `gh pr`, `gh repo`, `gh stack` or GraphQL: cloud sessions reject them.
+
+Always **rebase**; never merge the base into the PR branch. Do the steps in order. Each step ends on its completion criterion.
+
+## 1. Check the PR
+
+1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git` (`git@github.com:acme/web.git` gives `acme/web`). Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
+2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number'`.
+3. Get the PR facts:
+
+   ```sh
+   gh api repos/<repo>/pulls/<pr> --jq '[.number, .html_url, .head.ref, .head.sha, .base.ref, .mergeable, .mergeable_state, .rebaseable, .head.repo.full_name, .base.repo.full_name, .maintainer_can_modify] | @tsv'
+   ```
+
+   When `mergeable` or `rebaseable` is `null`, GitHub is still computing it. Wait 5 seconds (`sleep 5`) and ask again, up to 5 times.
+4. **Stop** when the head repo is not the base repo (a fork) and `maintainer_can_modify` is `false`. You cannot push to it.
+5. Check whether the **base merged**: a lower PR of the stack has merged, and this branch still holds its commits. Follow [`references/stack.md`](references/stack.md#base-merged). It gives the **new base** and the **upstream** for the rebase.
+6. The PR needs a rebase when one of these is true:
+   - it **conflicts**: `mergeable` is `false`, `mergeable_state` is `dirty`, or `rebaseable` is `false`. `mergeable` tests a merge commit only, so a PR can be mergeable and still fail to rebase;
+   - its **base merged** (item 5);
+   - you have `update`, and it is **behind**: `git merge-base --is-ancestor origin/<base ref> origin/<head ref>` fails after `git fetch origin <base ref> <head ref>`.
+
+   When none is true: without `update`, report "nothing to do: no conflicts" and stop. With `update`, go to step 7.
+7. Record the **old range**: `<old base>..<head sha>`, where `<old base>` is `git merge-base origin/<base ref> <head sha>`. When the base merged, take the old range from [`references/stack.md`](references/stack.md#old-range).
+8. Read the **intent**. Take the spec and slice numbers from the branch name, `<spec#>-<slice#>-<slug>` (`12-14-add-filter` gives spec `#12`, slice `#14`). When the name has no numbers, take the slice from the `Closes #` line of the PR body, and the spec from the slice's `Part of #` line. Read both issue bodies and their `## Spec update` comments:
+
+   ```sh
+   gh api repos/<repo>/issues/<n> --jq .body
+   gh api --paginate repos/<repo>/issues/<n>/comments --jq '.[].body'
+   ```
+
+**Done when:** the PR needs a rebase, and you hold the old range, the rebase target and the intent. Or you stopped with a reason.
+
+## 2. Pick the checkout
+
+Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merged). Then:
+
+- **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git pull --ff-only`. When that fails, use a worktree.
+- **Worktree**: in every other case. The current checkout can hold other work, so leave it alone:
+
+  ```sh
+  git worktree add --detach ../<repo name>-conflicts-<pr> origin/<head ref>
+  ```
+
+  Install the dependencies with the repo's lockfile command (for example `pnpm install --frozen-lockfile` or `npm ci`). A new worktree has no `node_modules`, so the pre-commit hooks skip with no error.
+
+**Done when:** the checkout you rebase in is at `origin/<head ref>`, with its dependencies installed.
+
+## 3. Rebase
+
+```sh
+git config rerere.enabled true
+git rebase origin/<base ref>
+```
+
+When the base merged, rebase onto the new base and drop the merged PR's commits: `git rebase --onto origin/<new base> <upstream>`.
+
+During a rebase, `--ours` is the **base** side and `--theirs` is the PR commit being replayed.
+
+Sort each conflict hunk into one **kind**, and resolve it:
+
+- **Mechanical**: both sides add imports or entries, formatting, moved or renamed code, or one side's change does not touch the other's. Keep both sides.
+- **Semantic**: both sides changed the same logic or behaviour in different ways. Resolve it by the **intent** from step 1.8. Read both commit messages. Keep what the base side does, unless the spec or slice says this slice changes that behaviour. Make the result do what the slice's "User sees" says. Write down one sentence of reason for each semantic choice: the report needs it.
+- **Lockfile** (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` and similar): take the base side (`git checkout --ours <lockfile>`), finish resolving `package.json`, then regenerate the lockfile with the repo's package manager and stage it.
+
+After each commit's conflicts are resolved, `git add` the files, then `git rebase --continue`. Keep a list of every conflicted file, its kind, how you resolved it, and the reason for each semantic choice.
+
+**Done when:** the rebase is complete, `git status` is clean, and `git diff --check` reports no conflict markers.
+
+## 4. Verify
+
+1. Find the lint, typecheck and test commands the CI jobs run (in `.github/workflows/`).
+2. Run lint and typecheck, and the tests for the files the PR changes, in the checkout.
+3. For each failure, check the base: run the same command in a detached worktree of `origin/<base ref>`.
+   - It passes on the base: the resolution caused it. Fix it. Amend the commit that introduced the conflict, or add a fix commit on top.
+   - It fails on the base too: record it for the report and leave it. `flow-state:fixing-ci` fixes it as a Base failure.
+
+**Done when:** every command passes, or each failure left also fails on the base, and you show the output.
+
+## 5. Push
+
+```sh
+git push --force-with-lease=<head ref>:<head sha> origin HEAD:<head ref>
+```
+
+`<head sha>` is the SHA from step 1, so the push fails when someone pushed to the branch since then. When the push fails, stop and report. Do not retry.
+
+When the base merged and the new base differs from the PR's base, retarget the PR: `gh api -X PATCH repos/<repo>/pulls/<pr> -f base=<new base>`.
+
+Then compare the PR's commits before and after: `git range-diff <old range> origin/<base ref or new base>..HEAD`. The **diff note** is:
+
+- `Diff unchanged.` when every line of the output pairs two commits with `=`.
+- Otherwise `Diff changed in: <files>`, with the files under the `## <path> ##` headers in the output.
+
+**Done when:** the push succeeds, `git rev-parse HEAD` equals `git rev-parse origin/<head ref>` after a fetch, the base is correct, and you have the diff note.
+
+## 6. Comment on the PR
+
+Write the comment to a file in your scratchpad and post it with `gh api repos/<repo>/issues/<pr>/comments -F body=@<file>`:
+
+```markdown
+Rebased onto `<base>` and resolved merge conflicts. <diff note>
+
+| File | Kind | Resolution |
+|---|---|---|
+| `src/filters/apply.ts` | **Semantic** | Kept the base's new empty-list guard and the slice's new filter argument |
+| `pnpm-lock.yaml` | Lockfile | Regenerated |
+
+**Why the semantic choices:**
+- `src/filters/apply.ts`: spec #12 says an empty filter shows every item, so the guard stays.
+```
+
+Make semantic rows bold so reviewers check them first. When the rebase had no conflicts, post one line: `Rebased onto <base>. <diff note>`.
+
+**Done when:** the comment is posted.
+
+## 7. Cascade up the stack
+
+Find the open PRs whose base is this PR's branch:
+
+```sh
+gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | [.number, .head.ref] | @tsv'
+```
+
+For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Use a new worktree per PR, as step 2 says.
+
+**Done when:** every open PR above this one is rebased, pushed and commented on, or has a recorded reason why not.
+
+## 8. Report
+
+Show the user:
+
+- each PR you rebased: its new head SHA, its diff note, and its resolution table;
+- the reason for each semantic choice;
+- failures that also fail on the base;
+- each PR you could not rebase, with the reason.
+
+Remove each worktree you made with `git worktree remove <path>`. Keep it when a step failed, and give its path.
+
+**Done when:** the report is shown, and each worktree is removed or its path is given.

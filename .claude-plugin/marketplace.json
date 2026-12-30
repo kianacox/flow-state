@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "flow-state",
+  "description": "Grill, spec, slice and ship: Claude Code skills that turn an idea into small, reviewed, green pull requests, locally or in cloud sessions.",
+  "owner": {
+    "name": "Kiana Cox",
+    "email": "inkmetrics@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "flow-state",
+      "description": "Grill an idea, write the spec as a GitHub issue, plan shippable slices as sub-issues, then build one reviewed, green PR per slice.",
+      "source": "./plugins/flow-state"
+    }
+  ]
+}

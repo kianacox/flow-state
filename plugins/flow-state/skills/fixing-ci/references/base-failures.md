@@ -1,0 +1,71 @@
+# Fix Base failures
+
+Step 3 of `fixing-ci`. A **Base** failure comes from below this PR. Fix it once, in the lowest PR that has it, so every PR above it gets the fix by rebase. Never commit to the default branch.
+
+## 1. Walk down the stack
+
+Start at this PR. While the PR's base is not the default branch, find the PR whose head is that base:
+
+```sh
+gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '.[0] | [.number, .head.ref, .head.sha, .base.ref] | @tsv'
+```
+
+Record each PR you find. The list from the bottom up is the **chain**. Its first entry is the **bottom PR**, whose base is the default branch.
+
+When a base has no open PR (the lower PR merged), call the Skill tool with `flow-state:fixing-merge-conflicts` on the PR that targets it. It retargets and rebases that PR. Then start `fixing-ci` again from step 1, because the head SHA changed.
+
+**Done when:** you hold the chain from the bottom PR up to this PR.
+
+## 2. Find the fix PR
+
+Check the failing check on each PR of the chain, from the bottom up:
+
+```sh
+gh api repos/<repo>/commits/<head sha>/check-runs --jq '.check_runs[] | select(.name == "<check>") | .conclusion'
+```
+
+The **fix PR** is the lowest PR where the check fails the same way (read its log as in `fixing-ci` step 2).
+
+When the check fails on the bottom PR, check the default branch tip too (`commits/<default branch>/check-runs`):
+
+- It fails there too: the fix PR is the bottom PR.
+- It passes there: the default branch already holds a fix, and the bottom PR is behind. Make no commit. Go to section 5 with the bottom PR.
+
+**Done when:** you hold the fix PR, or you know the default branch already holds the fix.
+
+## 3. Fix it in the fix PR
+
+1. Make a worktree of the fix PR's branch, and install the dependencies as in `fixing-ci` step 4:
+
+   ```sh
+   git fetch origin <fix head ref>
+   git worktree add --detach ../<repo name>-ci-<fix pr> origin/<fix head ref>
+   ```
+
+2. Run the CI command and see it fail the same way. Fix the cause as in `fixing-ci` step 5. Run the command again until it passes.
+3. Commit the fix on its own: `fix(ci): <what you fixed>`. The body names the check and the cause, and says it came from the base. Never use `--no-verify`.
+4. Push: `git push origin HEAD:<fix head ref>`. Never force-push. When the push is rejected, fetch, rebase onto `origin/<fix head ref>`, and push once more.
+
+**Done when:** `git log origin/<fix head ref> -1` shows the `fix(ci):` commit.
+
+## 4. List it under Merge Danger
+
+Reviewers of the fix PR must see a change that is not part of its slice.
+
+1. Write the fix PR's body to a file in your scratchpad: `gh api repos/<repo>/pulls/<fix pr> --jq .body > <file>`.
+2. Under `## Merge Danger`, add one line:
+
+   ```markdown
+   **Base CI fix:** <short sha> `fix(ci): <what>`. Fixes `<check>`, which also failed on `<base ref>`.
+   ```
+
+   When the body has no `## Merge Danger` section, add the section with this line.
+3. Update the body: `gh api -X PATCH repos/<repo>/pulls/<fix pr> -F body=@<file>`.
+
+**Done when:** the fix PR's body shows the line.
+
+## 5. Bring the PRs above it up to date
+
+Call the Skill tool with `flow-state:fixing-merge-conflicts` with `<fix pr> update`. In `update` mode it rebases the PR when it is behind its base, then rebases every open PR above it in the stack and pushes each one.
+
+**Done when:** `fixing-merge-conflicts` reports every PR above the fix PR rebased and pushed. Then go back to `fixing-ci`.

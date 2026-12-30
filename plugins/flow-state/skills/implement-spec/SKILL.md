@@ -1,0 +1,116 @@
+---
+name: implement-spec
+description: "Implement a spec issue and its slice sub-issues in code, one PR per slice, with the PRs stacked by base branch along the slice dependencies. Use when the user wants to build, implement or ship a spec after /flow-state:to-slices, or passes a spec issue number to implement."
+---
+
+The argument is a **spec issue** number or URL: a GitHub issue with label `spec` whose body is the spec. Its **slices** are its sub-issues, label `slice`. Each slice body holds User sees, Depends on, Proof and Rollback. Implement every slice, **one PR per slice**, and stack the PRs by base branch.
+
+The slices' GitHub "blocked by" dependencies make them a **task graph**, not a list of steps. So there is always a **frontier**: the slices whose dependencies are already built and which can therefore be grabbed.
+
+A **stack** is a chain of PRs where each PR's base is the branch of the PR below it. The bottom PR's base is the default branch. The **layout** maps the task graph onto bases: each slice's **base** is the branch directly below it. Each slice gets its own branch, its own review and its own PR, and its diff shows only its own work.
+
+Run to the end with no stops. The user approved the slices in `flow-state:to-slices`; that was the only human stop. When something fails, start the skill that fixes it. Never merge.
+
+Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: the spec issue, the slice issue, research notes, and previous commits. Don't duplicate information already available via pointers. The first line of every subagent brief is `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.`, with the path written out in full.
+
+Run **implementer subagents** in the background where possible for maximum concurrency.
+
+Use `gh api` REST only. Get `{owner}` and `{repo}` from `git remote get-url origin`, and the default branch from `gh api repos/{owner}/{repo} --jq .default_branch`.
+
+## Steps
+
+### 1. Read the plan
+
+Read the spec and its slices from GitHub:
+
+- Spec: `gh api repos/{owner}/{repo}/issues/{spec} --jq .body`. Then `gh api repos/{owner}/{repo}/issues/{spec}/comments --paginate --jq '.[].body'`. Read each `## Spec update` comment as a change to the spec; the newest one wins.
+- Slices: `gh api repos/{owner}/{repo}/issues/{spec}/sub_issues --paginate --jq '.[] | {number, id, title, state, body}'`.
+- Dependencies, for each slice: `gh api repos/{owner}/{repo}/issues/{slice}/dependencies/blocked_by --jq '.[] | {number, state}'`.
+
+Sort each blocker:
+
+- An open slice of this spec is a dependency in the task graph.
+- A closed issue is already done. It drops out.
+- An open issue outside this spec blocks the slice for this run. Leave that slice out, and list it in the hand-off with its blocker.
+
+A closed slice is already built and merged. Leave it out; its dependents base on the default branch.
+
+Done when you hold every open slice with its dependencies, its Proof and its Rollback. If the spec has no slices, stop and tell the user to run `/flow-state:to-slices` first.
+
+Name each slice's branch `<spec#>-<slice#>-<slug>`, with the slug from the slice title in lowercase kebab case, at most five words. For example `12-14-add-filter` for slice `#14` of spec `#12`.
+
+### 2. Set the layout
+
+Place each slice by its dependencies:
+
+- **No dependencies**: its base is the default branch. It starts a new stack.
+- **One dependency**: its base is that dependency's branch.
+- **Fan-out**: two or more slices can share one dependency. Each has that dependency's branch as its base, so the stack branches there.
+- **Join**: for a slice with two or more dependencies, put the chains of its dependencies one after the other. The bottom of each later chain takes the top of the chain before it as its base. The join slice goes on top. This is the only place the layout adds a dependency the plan does not have. Report each one in the hand-off.
+
+Done when every slice has a base.
+
+### 3. Explore (optional)
+
+If the slices need exploration (codebase files, external documentation), use an **exploration subagent**. It must save its markdown notes to a temp directory outside the repo, reachable by every later subagent, so **implementer subagents** can focus on implementation. The notes live for this run only.
+
+Done when each implementer has notes to point at instead of legwork to repeat.
+
+### 4. Work the frontier
+
+Run `git fetch origin`. Leave the main checkout alone: every slice works in its own worktree.
+
+A slice joins the frontier when every dependency has passed **Fix the review**. Take every slice on the frontier at once. The frontier follows the task graph, not the layout, so slices that branch off the same parent build in parallel.
+
+Each slice gets one **slice worktree** at `<repo>/../<repo name>-<slice branch>`. Create it yourself when the slice reaches the frontier: `git worktree add -b <slice branch> <slice worktree> <start point>`. The start point is the dependency's branch, or `origin/<default branch>` with no dependency; for a join slice it is its base. Then install the dependencies with the repo's lockfile command (for example `pnpm install --frozen-lockfile` or `npm ci`): a new worktree has no `node_modules`, so the pre-commit hooks skip without an error. Give each subagent for the slice the path of its slice worktree, and spawn it without worktree isolation, because isolation always branches from the default branch.
+
+Run this pipeline for each slice:
+
+**Build it.** An **implementer subagent** calls the Skill tool with `flow-state:tdd` to build the slice in its slice worktree. Its brief names the slice issue and the spec issue. It commits to the slice branch, and it neither pushes nor opens a PR.
+
+**Sweep its comments.** Once the implementer reports done, a **comment sweep subagent** deletes the slice's code comments with the brief in [references/comment-sweep.md](references/comment-sweep.md).
+
+**Review it.** Once the comment sweep reports done, a **new** review subagent calls the Skill tool with `flow-state:code-review` in the slice worktree, with the slice's base as the fixed point.
+
+**Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits.
+
+**Review a changed slice again.** Before you open each PR, read the spec comments again. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
+
+**Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It resolves any conflicts with `flow-state:fixing-merge-conflicts`.
+
+**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, and for a stacked slice the PR it is stacked on. Write the body to a temp file. Then, in the slice worktree:
+
+1. `git push -u origin <slice branch>`
+2. `gh api repos/{owner}/{repo}/pulls -f title=<slice title> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
+
+**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type. CI never blocks the frontier: slices that depend on this one start without waiting.
+
+**Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI** and a base fix in a lower PR.
+
+1. Find the branches above it: every PR whose base is the changed branch, and every PR above those. Wait until any **Fix its CI** running in their slice worktrees finishes.
+2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` on the lowest PR above the changed branch, with the paths of the slice worktrees above. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack.
+3. Start **Fix its CI** again for each PR it pushed, because the push starts CI again.
+
+Then re-check the frontier: a completed slice usually unblocks others. Start them immediately.
+
+Done when every slice from step 1 has an open PR on its base, and every **Fix its CI** has finished.
+
+### 5. Hand off
+
+Check each PR's CI state fresh, then report to the user:
+
+- **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`. Show where a stack branches at a fan-out.
+- **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
+- **Added dependencies.** Each dependency the join rule added.
+- **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.
+- **How to merge.** Merge a PR only after every PR it depends on has merged. Separate stacks merge in any order. Merge one PR at a time, bottom-up:
+  1. Merge the bottom PR.
+  2. If GitHub did not retarget each PR based on it onto the default branch, retarget it: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`.
+  3. If a PR shows conflicts after the merge, run `/flow-state:fixing-merge-conflicts` on it.
+  4. Repeat with the next PR.
+- **After this run.** The built-in Auto-fix feature handles later CI events on these PRs. Fix conflicts that appear after merges with `/flow-state:fixing-merge-conflicts`.
+- Changing a lower PR ripples into every PR above it, so tell reviewers before doing it.
+
+Then remove every slice worktree with `git worktree remove <slice worktree>`.
+
+Merge nothing yourself, and leave the issues alone: each PR's `Closes #<slice>` line closes its slice.

@@ -1,0 +1,127 @@
+---
+name: code-review
+description: "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code deliver what the slice and spec GitHub issues asked for?). Runs both reviews in parallel sub-agents, fact-checks every finding, and reports the axes side by side. Use when the user wants to review a slice, a branch, a PR, work-in-progress changes, or asks to \"review since X\"."
+---
+
+Two-axis review of the changes since a fixed point:
+
+- **Standards**: does the code conform to this repo's documented coding standards?
+- **Spec**: does the code deliver what the slice and spec issues asked for, at the scope under review?
+
+Both axes run as **parallel sub-agents** with fresh context, so they don't pollute each other. A fresh **fact-checker** then checks every finding before this skill reports it.
+
+The first line of every sub-agent prompt is `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.`, with the path written out in full.
+
+Get `{owner}` and `{repo}` from `git remote get-url origin`. Read GitHub over REST with `gh api` only.
+
+## Process
+
+### 1. Pin the fixed point
+
+Take the fixed point in this order:
+
+1. The one the caller gave (a commit SHA, branch name, tag, `HEAD~5`, etc.). When reviewing a single slice, it is that slice's **base branch**: the branch of the slice it is stacked on, or the default branch.
+2. The base of the branch's open PR: `gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open" --jq '.[0].base.ref'`, as `origin/<base>`.
+3. `origin/<default branch>`, with the default branch from `gh api repos/{owner}/{repo} --jq .default_branch`.
+
+Say which one you took.
+
+The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git ls-files --others --exclude-standard`). List the commits with `git log <fixed-point>..HEAD --oneline`.
+
+Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
+
+### 2. Find the brief
+
+The brief is two GitHub issues: the **slice** sub-issue and its parent **spec** issue. The slice body gives what the slice delivers (User sees), what it depends on, its Proof and its Rollback: those are the acceptance criteria. The spec body is the spec, and each `## Spec update` comment on the spec issue changes it; the newest one wins.
+
+Find the issue numbers in this order:
+
+1. The branch name `<spec#>-<slice#>-<slug>`, for example `12-14-add-filter` is slice `#14` of spec `#12`.
+2. The open PR for the branch: its `Closes #<slice>` line gives the slice, and its `Part of #<spec>` line gives the spec. With only the slice, get the spec with `gh api repos/{owner}/{repo}/issues/{slice}/parent --jq .number`.
+3. A reference the caller passed as an argument.
+
+Read both issues and the spec comments:
+
+- `gh api repos/{owner}/{repo}/issues/{slice} --jq .body`
+- `gh api repos/{owner}/{repo}/issues/{spec} --jq .body`
+- `gh api repos/{owner}/{repo}/issues/{spec}/comments --paginate --jq '.[].body'`
+
+When none of these finds a spec, run the Standards axis only, and say so at the top of the report: "No spec found: Spec axis skipped."
+
+Then settle the **scope**, because it decides what counts as a finding:
+
+- **One slice**, when the diff covers a single slice issue: the brief is that slice plus the spec decisions it covers. Work belonging to a later slice is scope creep. Work belonging to an earlier slice is already in the base, not missing.
+- **A whole feature**, when the diff spans every slice: the brief is the whole spec.
+
+### 3. Identify the standards sources
+
+Search the repo for every file that documents how code should be written: `CLAUDE.md`, `AGENTS.md`, and the docs. When `CODING_STANDARDS.md` or `CONTRIBUTING.md` exists, it must be on the list.
+
+On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
+
+- **The repo overrides.** A documented repo standard always wins; where it endorses something the baseline would flag, suppress the smell.
+- **Always a judgement call.** Each smell is a labelled heuristic ("possible Feature Envy"), never a hard violation. Like any standard here, skip anything tooling already enforces.
+
+Each smell reads *what it is* → *how to fix*; match it against the diff:
+
+- **Mysterious Name**: a function, variable, or type whose name doesn't reveal what it does or holds. → rename it; if no honest name comes, the design's murky.
+- **Duplicated Code**: the same logic shape appears in more than one hunk or file in the change. → extract the shared shape, call it from both.
+- **Feature Envy**: a method that reaches into another object's data more than its own. → move the method onto the data it envies.
+- **Data Clumps**: the same few fields or params keep travelling together (a type wanting to be born). → bundle them into one type, pass that.
+- **Primitive Obsession**: a primitive or string standing in for a domain concept that deserves its own type. → give the concept its own small type.
+- **Repeated Switches**: the same `switch`/`if`-cascade on the same type recurs across the change. → replace with polymorphism, or one map both sites share.
+- **Shotgun Surgery**: one logical change forces scattered edits across many files in the diff. → gather what changes together into one module.
+- **Divergent Change**: one file or module is edited for several unrelated reasons. → split so each module changes for one reason.
+- **Speculative Generality**: abstraction, parameters, or hooks added for needs the spec doesn't have. → delete it; inline back until a real need shows.
+- **Message Chains**: long `a.b().c().d()` navigation the caller shouldn't depend on. → hide the walk behind one method on the first object.
+- **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
+- **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
+
+### 4. Spawn both sub-agents in parallel
+
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+
+**Standards sub-agent prompt** should include:
+
+- Both diff commands and the commit list.
+- The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Give each finding its `file:line` and proof level. Under 400 words."
+
+**Spec sub-agent prompt** should include:
+
+- Both diff commands and the commit list.
+- The fetched spec body and its `## Spec update` comments, and, for a slice review, the fetched slice body, the scope rule from step 2, and the shippable test below pasted in full.
+- The brief: "Report: (a) requirements in scope that are missing or partial; (b) behaviour in the diff that wasn't asked for, including work that belongs to another slice (scope creep); (c) requirements that look implemented but where the implementation looks wrong; (d) reviewing a slice, run every item of the shippable test against the diff and report each one it fails. Quote the spec line or the slice line for each finding, and give its `file:line` and proof level. Under 400 words."
+
+**The shippable test.** A slice is ready when all of these are true:
+
+- It merges to the default branch and nothing breaks.
+- Production stays safe with only this slice in it. Users see either nothing new or a finished thing.
+- Its own tests prove it works.
+- It works without any slice that comes after it. It can use slices that come before it.
+- A reviewer can tell why it exists. Its PR says what uses it next.
+
+### 5. Fact-check
+
+Reviewers report findings the code does not support. Before the user sees a finding, a **fact-checker** sub-agent with fresh context checks it against the code. Start it in the foreground with:
+
+- `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.` as the first line, with the path written out in full.
+- Both diff commands, and every finding from both reports with its axis, `file:line` and proof level.
+- The brief: "Check each finding against the code in the diff. Read the cited lines and trace what the finding claims. Return each finding as confirmed, with its new proof level and the evidence, or dropped, with one line on what the code shows instead. Confirm only what the code shows. Under 400 words."
+
+Done when every finding is confirmed or dropped. Keep the confirmed findings, with their proof levels, and count the dropped ones per axis.
+
+### 6. Aggregate
+
+Present the confirmed findings under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+
+End with a one-line summary: confirmed findings per axis, findings the fact-check dropped per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+
+## Why two axes
+
+A change can pass one axis and fail the other:
+
+- Code that follows every standard but implements the wrong thing, or a slice that can't ship alone → **Standards pass, Spec fail.**
+- Code that does exactly what the slice asked for but breaks the project's conventions → **Spec pass, Standards fail.**
+
+Reporting them separately stops one axis from masking the other.

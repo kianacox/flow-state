@@ -1,0 +1,219 @@
+---
+name: pr
+description: Write a PR body, or push a branch and open or update its PR. Use before every PR is created, whenever you write or change a PR body, or when the user asks to open a PR for a branch.
+argument-hint: "[slice issue number]"
+metadata:
+  credits:
+    skill: show-me
+    author: Dex Horthy
+    organisation: HumanLayer
+    url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
+---
+
+Pick the path first:
+
+- **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). Write the body to a file, and give back its path and a PR title. Leave the push and the PR to the caller.
+- **Open it**: anyone else, for example `/flow-state:pr 14` on a branch. Follow [`references/open-pr.md`](references/open-pr.md). It pushes the branch, writes the body with this file, and creates or updates the PR over the REST API.
+
+Use this template for the PR body:
+
+```markdown
+Closes #14
+Part of #12
+
+> Stacked on #41 (`12-13-add-list`). Merge #41 first; the diff shows only this slice.
+
+## Summary
+
+<diagram, diff-sketch, or tree>
+
+## Evidence
+
+**Local tests:** ran `<command>`: <result>; not run `<command>`: <reason>; … (or: not run: <reason>)
+
+- **Before:** <output/failing test run>
+  **After:** <output/passing test run>
+
+## Merge Danger
+
+**Door:** <one-way or two-way>
+
+<optional: description>
+
+**Blast Radius:** <one-word description>
+
+<optional: potential ramifications of merge>
+
+## QA plan
+
+<from flow-state:qa-plan>
+```
+
+## Sections
+
+Skip all preambles and keep prose brief. Use the user's domain language from the project's `GLOSSARY.md`, when it has one.
+
+### Issue lines
+
+Two lines at the top:
+
+- `Closes #<slice>`: the slice sub-issue this PR delivers. Use `Closes` so merging closes the issue.
+- `Part of #<spec>`: the parent spec issue. It does not close the spec.
+
+With no slice issue (a fix or chore outside a spec), write one line, `Closes #<issue>`, or leave both lines out when there is no issue.
+
+### Base line
+
+One quoted line under the issue lines. It names what this PR is stacked on, so a reviewer knows why the diff is small and what to merge first:
+
+- **Stacked**: the base is another slice's branch. ``> Stacked on #41 (`12-13-add-list`). Merge #41 first; the diff shows only this slice.``
+- **Not stacked**: the base is the default branch. ``> Based on `<default branch>`. Ships on its own.``
+
+### Summary
+
+Pick the smallest view that makes the key point clear.
+
+- Show logic or an algorithm as pseudocode:
+
+```text
+on(save)
+  if content is unchanged
+    return cached result
+  write new content
+  return fresh result
+```
+
+- Show runtime control flow as a call tree:
+
+```text
+submitForm
+  createSession
+    persistPrompt
+    launchAgent
+  navigateToSession
+```
+
+- Show UI structure as a component tree, including state and module boundaries that matter:
+
+```text
+<SessionPage> (apps/example/src/routes/session.tsx)
+  useSessionEvents()
+  <SessionToolbar>
+    <RunSkillButton> (packages/ui)
+```
+
+- Show file responsibility or a broad refactor as a shallow file tree:
+
+```text
+src/
+├── commands/       # parses user actions
+├── sessions/       # owns session state
+└── transport/      # sends API requests
+```
+
+- Show component interaction, control flow, or data flow with Mermaid:
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant UI
+    participant Daemon
+    User->>UI: choose command
+    UI->>Daemon: send expanded prompt
+    Daemon-->>UI: stream result
+```
+
+- Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
+
+For a component change:
+
+```diff
+ <SessionPage>
+   useSessionEvents()
+   <SessionToolbar>
++    <RunSkillButton />
+   <SessionTimeline>
++    <SkillResultCard />
+```
+
+For a file-layout change:
+
+```diff
+ src/
+ ├── commands/
++│   └── show-me.ts       # expands the slash command
+ ├── sessions/
+-└── transport.ts
++└── transport/
++    ├── client.ts
++    └── stream.ts
+```
+
+For a call-tree or call-stack change:
+
+```diff
+ submitForm
+   createSession
+     persistPrompt
++    expandSkillMention
+     launchAgent
+-  navigateToSession
++  navigateToSession
++    subscribeToEvents
+```
+
+For a state or control-flow change:
+
+```diff
+ on(save)
+-  write content
++  if content is unchanged
++    return cached result
++  write new content
++  invalidate cache
+```
+
+- Show the whole block when most of it is new, when omitted context would hide ownership or order, or when the user needs a copyable target shape:
+
+```ts
+function expandSkill(command: string): string {
+  const skillName = command.slice(1);
+  return `use the ${skillName} skill`;
+}
+```
+
+#### Guidance
+
+Place each visual next to the short text it supports. Keep only the calls, files, props, states, and boundaries needed to answer the user's current question or the options to resolve the current discussion point.
+
+You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
+
+### Evidence
+
+Open the section with the **local-tests line**, in every PR. Reviewers and the automated review read this one line to see which tests ran on this branch before the PR.
+
+Take the results from the evidence you hold: your own runs, a subagent's report (`flow-state:implement-spec` runs `flow-state:tdd` in a subagent), or a CI-equivalent run on this branch. Write each command in backticks, with one result per command:
+
+- Each check ran: `` **Local tests:** ran `npm test`: 42 passed; ran `npm run lint`: passed. ``
+- The checks ran, but no test file matched the change: `` **Local tests:** ran `npm run lint`: passed; ran `npm run typecheck`: passed; ran `npm test`: no matching tests. ``
+- Some checks ran, one did not: `` **Local tests:** ran `npm test`: 42 passed; not run `npm run test:e2e`: no Playwright browsers. ``
+- No check ran: the reason. `` **Local tests:** not run: no Docker. ``
+- A cloud agent with no app environment: `` **Local tests:** not run: no environment. ``
+
+When you change the body of an open PR, keep its local-tests line unless you hold newer test evidence for this branch.
+
+Then give concrete evidence that the change works. Show a before and after.
+
+Use execution-based evidence: test results and console output. Show the exact test that now fails and passes, using pseudocode.
+
+### Merge Danger
+
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors. The slice issue's **Rollback** line is a good start.
+
+The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+`flow-state:fixing-ci` adds a `**Base CI fix:**` line here when it fixes a failure from the base in this PR. When you change the body of an open PR, keep every such line.
+
+### QA plan
+
+Write this section with the Skill tool and `flow-state:qa-plan`. Give it the diff, the slice issue's **User sees** line, and the Blast Radius items. Put the section text it gives back in the body as it is.
