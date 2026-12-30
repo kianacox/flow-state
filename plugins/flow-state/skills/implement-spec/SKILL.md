@@ -15,6 +15,8 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 Run **implementer subagents** in the background where possible for maximum concurrency.
 
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it.
+
 Use `gh api` REST only. Get `{owner}` and `{repo}` from `git remote get-url origin`, and the default branch from `gh api repos/{owner}/{repo} --jq .default_branch`.
 
 ## Steps
@@ -23,8 +25,8 @@ Use `gh api` REST only. Get `{owner}` and `{repo}` from `git remote get-url orig
 
 Read the spec and its slices from GitHub:
 
-- Spec: `gh api repos/{owner}/{repo}/issues/{spec} --jq .body`. Then `gh api repos/{owner}/{repo}/issues/{spec}/comments --paginate --jq '.[].body'`. Read each `## Spec update` comment as a change to the spec; the newest one wins.
-- Slices: `gh api repos/{owner}/{repo}/issues/{spec}/sub_issues --paginate --jq '.[] | {number, id, title, state, body}'`.
+- Spec: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/read-trusted-issue.sh" {owner}/{repo} {spec}`. It must have the label `spec`. Each `## Spec update` it prints changes the spec; the newest one wins.
+- Slices: `gh api repos/{owner}/{repo}/issues/{spec}/sub_issues --paginate --jq '.[] | [.number, .state, .repository_url, ([.labels[].name] | join(","))] | @tsv'`. Keep only the sub-issues of this repo with the label `slice`, and list the others in the hand-off. Read each open slice with the same script.
 - Dependencies, for each slice: `gh api repos/{owner}/{repo}/issues/{slice}/dependencies/blocked_by --jq '.[] | {number, state}'`.
 
 Sort each blocker:
@@ -34,6 +36,8 @@ Sort each blocker:
 - An open issue outside this spec blocks the slice for this run. Leave that slice out, and list it in the hand-off with its blocker.
 
 A closed slice is already built and merged. Leave it out; its dependents base on the default branch.
+
+**Stop** when the script exits `1` for the spec or for an open slice. Tell the user which issue has an untrusted author, and that a person with write access must open it again.
 
 Done when you hold every open slice with its dependencies, its Proof and its Rollback. If the spec has no slices, stop and tell the user to run `/flow-state:to-slices` first.
 
@@ -74,20 +78,20 @@ Run this pipeline for each slice:
 
 **Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits.
 
-**Review a changed slice again.** Before you open each PR, read the spec comments again. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
+**Review a changed slice again.** Before you open each PR, read the spec again with the script. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
 
 **Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It calls the Skill tool with `flow-state:fixing-merge-conflicts` in its **No PR yet** mode, which resolves the conflicts and verifies but pushes nothing.
 
-**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Then, in the slice worktree:
+**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Write the title to a file too. Then, in the slice worktree:
 
 1. `git push -u origin <slice branch>`
-2. `gh api repos/{owner}/{repo}/pulls -f title="<title>" -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
+2. `gh api repos/{owner}/{repo}/pulls -F title=@<title file> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
 
 **Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type. CI never blocks the frontier: slices that depend on this one start without waiting.
 
 **Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI**. A base fix needs no cascade from you: `fixing-ci` cascades it itself.
 
-1. Find the branches above it: every PR whose base is the changed branch, and every PR above those. Wait until any **Fix its CI** running in their slice worktrees finishes.
+1. Find the branches above it: every PR of this repo (not of a fork) whose base is the changed branch, and every PR above those. Wait until any **Fix its CI** running in their slice worktrees finishes.
 2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` with `<PR of the changed branch> update`, and the path of the slice worktree of each PR above. In `update` mode it skips a PR that is up to date, so it starts the cascade at the changed branch and reaches every fan-out above it. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack.
 3. Start **Fix its CI** again for each PR it pushed, because the push starts CI again.
 
@@ -101,6 +105,7 @@ Check each PR's CI state fresh, then report to the user:
 
 - **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`. Show where a stack branches at a fan-out.
 - **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
+- **Skipped text.** Each `SKIPPED COMMENT` line from the script, with its author and link.
 - **Added dependencies.** Each dependency the join rule added.
 - **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.
 - **How to merge.** Merge a PR only after every PR it depends on has merged. Separate stacks merge in any order. Merge one PR at a time, bottom-up:

@@ -20,9 +20,9 @@ A 422 `already_exists` error means the label is there. Go on.
 
 Work through the slices in plan order, so that each slice's dependencies exist before it. For each slice:
 
-1. Write the body into a temp file outside the repo. Use the [slice body](#slice-body) template.
+1. Write the body and the title into two temp files outside the repo. Use the [slice body](#slice-body) template.
 2. Create the issue. The title is the Slice column:
-   `gh api repos/{owner}/{repo}/issues -f title="<slice>" -F body=@<file> -f 'labels[]=slice' --jq '"\(.number) \(.id)"'`
+   `gh api repos/{owner}/{repo}/issues -F title=@<title file> -F body=@<file> -f 'labels[]=slice' --jq '"\(.number) \(.id)"'`
    Record both values. The **number** goes in paths and text. The **id** goes in request bodies.
 3. Add it to the spec as a sub-issue:
    `gh api repos/{owner}/{repo}/issues/{spec}/sub_issues -F sub_issue_id=<slice id>`

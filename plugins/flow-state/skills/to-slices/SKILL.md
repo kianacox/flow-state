@@ -13,10 +13,13 @@ The argument is the spec issue number or URL. When there is no argument, use the
 
 ### 1. Read the spec
 
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it.
+
 Use `gh api` REST calls only. Get `{owner}/{repo}` from the last two path parts of `git remote get-url origin`, without `.git`.
 
-- `gh api repos/{owner}/{repo}/issues/{spec}` gives the spec. The body is the current spec.
-- `gh api repos/{owner}/{repo}/issues/{spec}/comments` gives the history. Each `## Spec update` comment says what changed and why.
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/read-trusted-issue.sh" {owner}/{repo} {spec}` gives the labels, the body and each trusted `## Spec update` comment. The body is the current spec. Each comment says what changed and why.
+
+When the script exits `1`, stop: a person with write access must open the spec. Tell the user to run `flow-state:to-spec`. Show each `SKIPPED COMMENT` line under the plan.
 
 Done when you hold the spec body and it has the label `spec`. When the issue has no `spec` label, or no Implementation Decisions section, stop and tell the user to run `flow-state:to-spec` first.
 

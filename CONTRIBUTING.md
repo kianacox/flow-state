@@ -28,4 +28,10 @@ Run this command before you push:
 claude plugin validate . && claude plugin validate plugins/flow-state --profile directory --strict
 ```
 
+Then run the script tests. They need `jq`:
+
+```sh
+for test in tests/*.test.sh; do bash "$test" || break; done
+```
+
 The `--profile directory` option needs Claude Code 2.1.305 or later.

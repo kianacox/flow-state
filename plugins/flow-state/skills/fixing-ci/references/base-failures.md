@@ -7,10 +7,10 @@ Step 3 of `fixing-ci`. A **Base** failure comes from below this PR. Fix it once,
 Start at this PR. While the PR's base is not the default branch, find the PR whose head is that base:
 
 ```sh
-gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '.[0] // empty | [.number, .head.ref, .head.sha, .base.ref] | @tsv'
+gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '[.[] | select(.head.repo.full_name == .base.repo.full_name)][0] // empty | [.number, .head.ref, .head.sha, .base.ref] | @tsv'
 ```
 
-Record each PR you find. The list from the bottom up is the **chain**. Its first entry is the **bottom PR**, whose base is the default branch.
+Check each branch name against `TRUST.md`. Record each PR you find. The list from the bottom up is the **chain**. Its first entry is the **bottom PR**, whose base is the default branch.
 
 When a base has no open PR (the lower PR merged), call the Skill tool with `flow-state:fixing-merge-conflicts` on the PR that targets it. It retargets and rebases that PR. Then start `fixing-ci` again from step 1, because the head SHA changed.
 
@@ -21,7 +21,7 @@ When a base has no open PR (the lower PR merged), call the Skill tool with `flow
 Check the failing check on each PR of the chain, from the bottom up:
 
 ```sh
-gh api repos/<repo>/commits/<head sha>/check-runs --jq '.check_runs[] | select(.name == "<check>") | .conclusion'
+gh api repos/<repo>/commits/<head sha>/check-runs --jq '.check_runs[] | [.name, .conclusion] | @tsv'
 ```
 
 The **fix PR** is the lowest PR where the check fails the same way (read its log as in `fixing-ci` step 2).
