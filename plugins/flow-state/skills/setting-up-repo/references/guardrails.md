@@ -1,6 +1,8 @@
 # Guardrails
 
-Two layers. The Claude Code hook stops an agent before the command runs. The GitHub ruleset stops everyone on the server.
+Two layers. The Claude Code hook catches common dangerous commands before an agent runs them by accident. The GitHub ruleset stops everyone on the server.
+
+**The hook is not a security boundary.** It reads the text of a command, so it cannot see through a git alias, a shell variable, `xargs`, a script file or a direct `gh api` call. The ruleset is the real limit. Tell the user this in interview topic 9, and more so when the plan has no rulesets.
 
 ## Git guardrails hook
 
@@ -8,18 +10,18 @@ Copy this skill's `scripts/block-dangerous-git.sh` to `.claude/hooks/block-dange
 
 | Command | Blocked when |
 |---|---|
-| `git push --force`, `-f`, `--force-with-lease`, `+<ref>` | The target is the default branch |
+| `git push --force`, `-f`, `--force-with-lease`, `+<ref>` | The target is the default branch, or the command does not name its branch (none, `HEAD` or `@`) |
 | `git push --force --all`, `git push --mirror` | Always: they reach the default branch |
 | `git push --delete <b>`, `-d <b>`, `:<b>` | `<b>` is the default branch |
 | `git branch -d`, `-D`, `--delete` | The branch is the default branch |
 | `git reset --hard` | Always |
 | `git clean -f`, `--force`, any flag cluster with `f` | Always |
 
-It allows `--force-with-lease` and `--force` to every other branch: `flow-state:fixing-merge-conflicts` force-pushes rebased stacks with a lease.
+It allows `--force-with-lease` and `--force` to every other branch that the command names: `flow-state:fixing-merge-conflicts` force-pushes rebased stacks with a lease.
 
-It finds the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and falls back to `main`. It makes no network call. When `origin/HEAD` is not set in a clone, set it once with `git remote set-head origin --auto`.
+It finds the default branch with `git symbolic-ref refs/remotes/origin/HEAD`, and falls back to both `main` and `master`. It makes no network call. When the repo has an `origin`, run `git remote set-head origin --auto` before you test the hook, on the new path and on the existing path.
 
-It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present, and with a bash pattern match when not.
+It splits the command on `&&`, `||`, `;`, `|` and `&`, and checks each part. It reads the command with `jq` when present, and with a bash pattern match when not. When it cannot read the command, it blocks. It also blocks text that only mentions a dangerous command, for example `echo "git reset --hard"`.
 
 On a block it exits 2 and writes the reason to stderr. Claude Code shows the reason to the agent.
 
@@ -30,7 +32,7 @@ Add the hook to `.claude/settings.json`. Merge into existing `hooks`; keep every
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
@@ -51,7 +53,7 @@ Run this skill's test against the repo's copy, from the repo root:
 bash <skill dir>/scripts/test-guardrails.sh .claude/hooks/block-dangerous-git.sh
 ```
 
-It pipes hook JSON for 24 blocked and 16 allowed commands and prints one line per case. **Done when** it prints `all cases passed`. When the user changed the blocked list in the interview, add a case for each change to the report.
+It pipes hook JSON for blocked and allowed commands, and prints one line per case. **Done when** it prints `all cases passed`. When the user changed the blocked list in the interview, add a case for each change to the report.
 
 ## Branch protection
 

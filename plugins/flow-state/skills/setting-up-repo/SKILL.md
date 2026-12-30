@@ -100,7 +100,7 @@ Run each check and fix what fails before you go on:
 3. The hooks and CI agree, by the rule in [`references/hooks.md`](references/hooks.md#hooks-and-ci): pre-commit runs the same tools as CI on the staged files; pre-push and CI run the root commands; commit-msg runs the message check.
 4. `bash -n` passes on every script under `.claude/hooks/` and on `scripts/check-commit-msg.sh` when present.
 5. `.claude/settings.json` parses as JSON (`jq . .claude/settings.json`, or another JSON parser on the machine).
-6. The guardrails test passes: `bash ${CLAUDE_SKILL_DIR}/scripts/test-guardrails.sh .claude/hooks/block-dangerous-git.sh`.
+6. The guardrails test passes: `bash "${CLAUDE_SKILL_DIR}/scripts/test-guardrails.sh" .claude/hooks/block-dangerous-git.sh`.
 7. The cloud setup runs, as in [`references/hooks.md`](references/hooks.md#cloud-setup).
 8. `git ls-files` lists the lockfile, when the package manager writes one.
 
