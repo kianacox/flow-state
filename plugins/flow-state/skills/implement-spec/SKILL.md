@@ -68,6 +68,8 @@ A slice joins the frontier when every dependency has passed **Fix the review**. 
 
 Each slice gets one **slice worktree** at `<repo>/../<repo name>-<slice branch>`. Create it yourself when the slice reaches the frontier: `git worktree add -b <slice branch> <slice worktree> <start point>`. The start point is the dependency's branch, or `origin/<default branch>` with no dependency; for a join slice it is its base. Then install the dependencies with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`): a new worktree has none of the repo's installed dependencies, so the pre-commit hooks can skip without an error. Give each subagent for the slice the path of its slice worktree, and spawn it without worktree isolation, because isolation always branches from the default branch.
 
+**The repo's own commands come first.** For **Build it**, **Review it**, a bug fix and the PR body, use the repo's own skill or command when it can do the whole step and give back what the next step needs: a commit, the findings, or a body file and a title. Otherwise use the flow-state skill named in the step. Always use the flow-state skill for **Rebase it onto its base**, **Fix its CI** and **Cascade changes**: they need modes that a repo command does not have. Say which command to use in each subagent's brief.
+
 Run this pipeline for each slice:
 
 **Build it.** An **implementer subagent** calls the Skill tool with `flow-state:tdd` to build the slice in its slice worktree. Its brief names the slice issue and the spec issue. It commits to the slice branch, and it neither pushes nor opens a PR.
@@ -105,6 +107,7 @@ Check each PR's CI state fresh, then report to the user:
 
 - **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`. Show where a stack branches at a fan-out.
 - **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
+- **Repo commands.** Each of the repo's own commands you used in place of a flow-state skill.
 - **Skipped text.** Each `SKIPPED COMMENT` line from the script, with its author and link.
 - **Added dependencies.** Each dependency the join rule added.
 - **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.

@@ -1,9 +1,14 @@
 {
   "name": "flow-state",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Grill an idea, write the spec as a GitHub issue, plan shippable slices as sub-issues, then build one reviewed, green PR per slice.",
   "author": {
     "name": "Kiana Cox"
   },
-  "license": "MIT"
+  "homepage": "https://github.com/kianacox/flow-state#readme",
+  "repository": "https://github.com/kianacox/flow-state",
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "supportUrl": "https://github.com/kianacox/flow-state/issues",
+  "privacyPolicyUrl": "https://github.com/kianacox/flow-state/blob/main/PRIVACY.md"
 }
