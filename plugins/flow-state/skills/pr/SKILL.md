@@ -12,7 +12,7 @@ metadata:
 
 Pick the path first:
 
-- **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). Write the body to a file, and give back its path and a PR title. Leave the push and the PR to the caller.
+- **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). The caller gives the slice issue, the spec issue, the base branch, the PR it is stacked on when there is one, and the test results. Read the slice issue for its **User sees**, **Depends on** and **Rollback** sections. Write the body to a file in your scratchpad. Give back its path and a PR title: a conventional commit drawn from the commits and the slice title. Leave the push and the PR to the caller.
 - **Open it**: anyone else, for example `/flow-state:pr 14` on a branch. Follow [`references/open-pr.md`](references/open-pr.md). It pushes the branch, writes the body with this file, and creates or updates the PR over the REST API.
 
 Use this template for the PR body:
@@ -208,7 +208,7 @@ Use execution-based evidence: test results and console output. Show the exact te
 
 ### Merge Danger
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors. The slice issue's **Rollback** line is a good start.
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors. The slice issue's **Rollback** section is a good start.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
 
@@ -216,4 +216,4 @@ The blast radius is the potential impact or scope of the changes introduced by t
 
 ### QA plan
 
-Write this section with the Skill tool and `flow-state:qa-plan`. Give it the diff, the slice issue's **User sees** line, and the Blast Radius items. Put the section text it gives back in the body as it is.
+Write this section with the Skill tool and `flow-state:qa-plan`. Give it the diff, the slice issue's **User sees** section, and the Blast Radius items. It gives back the whole section, `## QA plan` heading included. Put it in the body as it is, in place of the template's `## QA plan` section.

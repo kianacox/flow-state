@@ -5,7 +5,9 @@ description: Rebase a PR onto its base, resolve the merge conflicts by the spec'
 
 # Fixing merge conflicts
 
-Input: a PR number or URL, and an optional `update`. With no PR, use the PR for the current branch. `update` means: rebase the PR when it is only behind its base, too. The cascade in step 7 and `flow-state:fixing-ci` use it.
+Input: a PR number or URL, and an optional `update`. With no PR, use the PR for the current branch. `update` means: rebase the PR when it is only behind its base, too. The cascade in step 7, `flow-state:fixing-ci` and `flow-state:implement-spec` use it. The caller can also give a worktree path for each PR.
+
+**No PR yet** mode: `flow-state:implement-spec` gives a branch, its base and a worktree, before the branch has a PR. Work in that worktree. Read the intent as in step 1.8, from the branch name. Do step 3 with `origin/<base>` when the base is pushed, else the local base branch. Then do step 4. Push nothing, post no comment, and cascade nothing. Report the resolution table and the reason for each semantic choice to the caller.
 
 Use the GitHub REST API through `gh api` only. Do not use `gh pr`, `gh repo`, `gh stack` or GraphQL: cloud sessions reject them.
 
@@ -42,7 +44,7 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 
 ## 2. Pick the checkout
 
-Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merged). Then:
+Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merged). When the caller gave a worktree for this PR, check the **In place** rule there. Then:
 
 - **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git pull --ff-only`. When that fails, use a worktree.
 - **Worktree**: in every other case. The current checkout can hold other work, so leave it alone:
@@ -131,7 +133,7 @@ Find the open PRs whose base is this PR's branch:
 gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | [.number, .head.ref] | @tsv'
 ```
 
-For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Use a new worktree per PR, as step 2 says.
+For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Pick the checkout for each PR as step 2 says: the caller's worktree for that PR, or a new worktree.
 
 **Done when:** every open PR above this one is rebased, pushed and commented on, or has a recorded reason why not.
 

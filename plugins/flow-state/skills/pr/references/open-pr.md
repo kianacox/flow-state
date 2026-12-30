@@ -7,7 +7,7 @@ The **Open it** path of `pr`: from a branch with commits to an open PR with the 
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git`. `https://github.com/acme/web.git` and `git@github.com:acme/web.git` both give `acme/web`. The **owner** is its first part.
 2. Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
 3. Get the slice and spec numbers. Take the slice from the argument (`14` or `#14`). Else take both from the branch name, `<spec#>-<slice#>-<slug>`: `12-14-add-filter` gives spec `#12` and slice `#14`. With neither, write the body with no issue lines.
-4. Read the slice issue: `gh api repos/<repo>/issues/<slice> --jq '.title, .body'`. Take its **User sees**, **Depends on** and **Rollback** lines. When the branch name gave no spec, take it from the slice body's `Part of #` line.
+4. Read the slice issue: `gh api repos/<repo>/issues/<slice> --jq '.title, .body'`. Take its **User sees**, **Depends on** and **Rollback** sections. When the branch name gave no spec, take it from the slice body's `Part of #` line.
 
 **Done when:** you hold the repo, the default branch, and the slice and spec numbers or the knowledge that there are none.
 

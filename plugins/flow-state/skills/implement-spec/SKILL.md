@@ -70,25 +70,25 @@ Run this pipeline for each slice:
 
 **Sweep its comments.** Once the implementer reports done, a **comment sweep subagent** deletes the slice's code comments with the brief in [references/comment-sweep.md](references/comment-sweep.md).
 
-**Review it.** Once the comment sweep reports done, a **new** review subagent calls the Skill tool with `flow-state:code-review` in the slice worktree, with the slice's base as the fixed point.
+**Review it.** Once the comment sweep reports done, a **new** review subagent calls the Skill tool with `flow-state:code-review` in the slice worktree, with the slice's base as the fixed point: the dependency's branch, or `origin/<default branch>`.
 
 **Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits.
 
 **Review a changed slice again.** Before you open each PR, read the spec comments again. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
 
-**Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It resolves any conflicts with `flow-state:fixing-merge-conflicts`.
+**Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It calls the Skill tool with `flow-state:fixing-merge-conflicts` in its **No PR yet** mode, which resolves the conflicts and verifies but pushes nothing.
 
-**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, and for a stacked slice the PR it is stacked on. Write the body to a temp file. Then, in the slice worktree:
+**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Then, in the slice worktree:
 
 1. `git push -u origin <slice branch>`
-2. `gh api repos/{owner}/{repo}/pulls -f title=<slice title> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
+2. `gh api repos/{owner}/{repo}/pulls -f title="<title>" -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
 
 **Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type. CI never blocks the frontier: slices that depend on this one start without waiting.
 
-**Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI** and a base fix in a lower PR.
+**Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI**. A base fix needs no cascade from you: `fixing-ci` cascades it itself.
 
 1. Find the branches above it: every PR whose base is the changed branch, and every PR above those. Wait until any **Fix its CI** running in their slice worktrees finishes.
-2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` on the lowest PR above the changed branch, with the paths of the slice worktrees above. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack.
+2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` with `<PR of the changed branch> update`, and the path of the slice worktree of each PR above. In `update` mode it skips a PR that is up to date, so it starts the cascade at the changed branch and reaches every fan-out above it. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack.
 3. Start **Fix its CI** again for each PR it pushed, because the push starts CI again.
 
 Then re-check the frontier: a completed slice usually unblocks others. Start them immediately.

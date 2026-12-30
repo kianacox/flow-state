@@ -14,6 +14,7 @@ Read code to plan where a test goes. Choose a cause or a fix only after a test f
 **When another skill calls this one** (for example `flow-state:fixing-ci`), the caller owns the checkout, the commit and the PR:
 
 - Skip the branch and worktree setup in step 1a. Work in the caller's checkout.
+- Never stop for the user. Where a step says to ask the user, hand back to the caller with what you tried and what is missing.
 - Stop after step 5. Do not commit, push, open a PR or remove a worktree.
 - Hand back to the caller with the step 7 summary, minus the PR line.
 

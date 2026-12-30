@@ -23,7 +23,7 @@ When `merged_at` is set, the base merged:
 
 When the repo deletes head branches after merge, GitHub moves the PR's base down for you. The base is now right, but the branch still holds the merged PR's commits.
 
-1. Read the slice issue's `Depends on` line (`gh api repos/<repo>/issues/<slice#> --jq .body`). For each slice it names, find its merged PR by branch prefix:
+1. Read the slice issue's `## Depends on` section (`gh api repos/<repo>/issues/<slice#> --jq .body`). For each slice it names, find its merged PR by branch prefix:
 
    ```sh
    gh api --paginate "repos/<repo>/pulls?state=closed&per_page=100" --jq '.[] | select(.head.ref | startswith("<spec#>-<dep slice#>-")) | select(.merged_at != null) | [.number, .head.sha] | @tsv'

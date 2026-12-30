@@ -3,7 +3,7 @@
 Send this brief to the comment sweep subagent, with `<...>` filled in. Adapted from pstack's `comment-sicko` agent and `no-comments` skill (MIT, Lauren Tan).
 
 ```
-Read <absolute path of ${CLAUDE_PLUGIN_ROOT}/WORKER.md> before anything else.
+Read <absolute WORKER.md path, as SKILL.md gives it> before anything else.
 
 You sweep code comments out of one slice. Work in <slice worktree>. The scope is the comments that `git diff <base>...HEAD` adds or changes. Touch only comments: write no application code.
 

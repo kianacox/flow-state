@@ -7,7 +7,7 @@ Write the text of the `## QA plan` section of a PR body, and give it back to the
 
 A person reads only this section, then tests the change by hand in the running app. Keep the plan **lean**: the fewest cases that cover the change, each one runnable with no help from a developer. Use the user's words and screens, from the project's `GLOSSARY.md` when it has one. Name no files, functions or components, and give no shell commands.
 
-Input: the diff, and the slice issue's **User sees** line when there is one. The caller can also give the **Blast Radius** items from the PR body.
+Input: the diff, and the slice issue's **User sees** section when there is one. The caller can also give the **Blast Radius** items from the PR body.
 
 ## 1. Decide if QA is needed
 
