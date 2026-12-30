@@ -33,7 +33,7 @@ Start on a fresh branch in its own worktree. Every test and fix from here on the
    ```
 
    If the bug has a GitHub issue, name the branch `fix/<issue#>-<short-bug-slug>`. If the repo has no remote, use `<base>` in place of `origin/<base>` and skip the fetch.
-4. Install the dependencies in the worktree with the repo's lockfile command (for example `pnpm install --frozen-lockfile` or `npm ci`). A new worktree has no `node_modules`, so tests fail and pre-commit hooks skip without an error.
+4. Install the dependencies in the worktree with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`). A new worktree has none of the repo's installed dependencies, so tests fail and pre-commit hooks can skip without an error.
 
 Run every command from here on inside the worktree.
 

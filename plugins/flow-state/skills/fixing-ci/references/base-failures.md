@@ -7,7 +7,7 @@ Step 3 of `fixing-ci`. A **Base** failure comes from below this PR. Fix it once,
 Start at this PR. While the PR's base is not the default branch, find the PR whose head is that base:
 
 ```sh
-gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '.[0] | [.number, .head.ref, .head.sha, .base.ref] | @tsv'
+gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '.[0] // empty | [.number, .head.ref, .head.sha, .base.ref] | @tsv'
 ```
 
 Record each PR you find. The list from the bottom up is the **chain**. Its first entry is the **bottom PR**, whose base is the default branch.

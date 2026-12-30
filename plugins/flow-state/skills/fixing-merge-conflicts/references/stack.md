@@ -11,7 +11,7 @@ When a lower PR merges, the PR above it still holds the lower PR's commits. With
 The PR's base is not the default branch. Find the base branch's PR:
 
 ```sh
-gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=all" --jq '.[0] | [.number, .state, (.merged_at // ""), .head.sha, .base.ref] | @tsv'
+gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=all" --jq '.[0] // empty | [.number, .state, (.merged_at // ""), .head.sha, .base.ref] | @tsv'
 ```
 
 When `merged_at` is set, the base merged:

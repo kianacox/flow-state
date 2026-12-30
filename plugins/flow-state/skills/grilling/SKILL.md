@@ -55,3 +55,5 @@ The frontier is empty when every branch of the design tree is visited, every fac
 Then post a short summary of the shared understanding. End it with a `## Test seams` section: one line per agreed seam, with what it drives and what it observes. Ask the user to confirm the summary, and end the turn.
 
 Do not act on the plan until the user confirms. After confirmation, offer `flow-state:to-spec` as the next step.
+
+When another skill runs this interview with a fixed topic list, skip the test-seams rules and the `## Test seams` section, and do not offer `flow-state:to-spec`. After the user confirms the summary, hand control back to the calling skill.

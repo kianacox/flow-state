@@ -16,7 +16,7 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 ## 1. Check the PR
 
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git` (`git@github.com:acme/web.git` gives `acme/web`). Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
-2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number'`.
+2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number // empty'`.
 3. Get the PR facts:
 
    ```sh
@@ -53,7 +53,7 @@ Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merg
   git worktree add --detach ../<repo name>-conflicts-<pr> origin/<head ref>
   ```
 
-  Install the dependencies with the repo's lockfile command (for example `pnpm install --frozen-lockfile` or `npm ci`). A new worktree has no `node_modules`, so the pre-commit hooks skip with no error.
+  Install the dependencies with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`). A new worktree has none of the repo's installed dependencies, so the pre-commit hooks can skip with no error.
 
 **Done when:** the checkout you rebase in is at `origin/<head ref>`, with its dependencies installed.
 
@@ -72,7 +72,7 @@ Sort each conflict hunk into one **kind**, and resolve it:
 
 - **Mechanical**: both sides add imports or entries, formatting, moved or renamed code, or one side's change does not touch the other's. Keep both sides.
 - **Semantic**: both sides changed the same logic or behaviour in different ways. Resolve it by the **intent** from step 1.8. Read both commit messages. Keep what the base side does, unless the spec or slice says this slice changes that behaviour. Make the result do what the slice's "User sees" says. Write down one sentence of reason for each semantic choice: the report needs it.
-- **Lockfile** (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock` and similar): take the base side (`git checkout --ours <lockfile>`), finish resolving `package.json`, then regenerate the lockfile with the repo's package manager and stage it.
+- **Lockfile** (the file the package manager writes to pin versions, for example `Cargo.lock`, `uv.lock`, `go.sum`, `Gemfile.lock` or `package-lock.json`): never merge it by hand. Take the base side (`git checkout --ours <lockfile>`; in a rebase, "ours" is the base). Finish resolving the manifest it belongs to. Then regenerate the lockfile with the repo's install command (find it in CI, the manifest scripts or `AGENTS.md`), and stage it.
 
 After each commit's conflicts are resolved, `git add` the files, then `git rebase --continue`. Keep a list of every conflicted file, its kind, how you resolved it, and the reason for each semantic choice.
 
@@ -115,7 +115,7 @@ Rebased onto `<base>` and resolved merge conflicts. <diff note>
 | File | Kind | Resolution |
 |---|---|---|
 | `src/filters/apply.ts` | **Semantic** | Kept the base's new empty-list guard and the slice's new filter argument |
-| `pnpm-lock.yaml` | Lockfile | Regenerated |
+| `<lockfile>` | Lockfile | Regenerated |
 
 **Why the semantic choices:**
 - `src/filters/apply.ts`: spec #12 says an empty filter shows every item, so the guard stays.
