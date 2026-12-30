@@ -13,7 +13,7 @@ The **Open it** path of `pr`: from a branch with commits to an open PR with the 
 
 ## 2. Find the base
 
-1. Find an open PR for this branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0] | [.number, .base.ref, .html_url] | @tsv'`. When there is one, its base is the **base**, and step 5 updates it.
+1. Find an open PR for this branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0] // empty | [.number, .base.ref, .html_url] | @tsv'`. When there is one, its base is the **base**, and step 5 updates it.
 2. Else take the base the user names.
 3. Else take it from **Depends on**. For each slice it names, find its open PR by branch prefix:
 

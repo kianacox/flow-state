@@ -21,7 +21,7 @@ Get `{owner}` and `{repo}` from `git remote get-url origin`. Read GitHub over RE
 Take the fixed point in this order:
 
 1. The one the caller gave (a commit SHA, branch name, tag, `HEAD~5`, etc.). When reviewing a single slice, it is that slice's **base branch**: the branch of the slice it is stacked on, or the default branch.
-2. The base of the branch's open PR: `gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open" --jq '.[0].base.ref'`, as `origin/<base>`.
+2. The base of the branch's open PR: `gh api "repos/{owner}/{repo}/pulls?head={owner}:{branch}&state=open" --jq '.[0].base.ref // empty'`, as `origin/<base>`.
 3. `origin/<default branch>`, with the default branch from `gh api repos/{owner}/{repo} --jq .default_branch`.
 
 Say which one you took.

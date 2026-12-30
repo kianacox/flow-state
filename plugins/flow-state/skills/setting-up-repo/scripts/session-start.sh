@@ -12,7 +12,8 @@ readonly INSTALL_INPUTS=(
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
 STAMP_FILE=$(git rev-parse --git-path flow-state-session-start.sha256 2>/dev/null) || exit 0
-readonly STAMP_FILE
+LOG_FILE=$(git rev-parse --git-path flow-state-session-start.log 2>/dev/null) || exit 0
+readonly STAMP_FILE LOG_FILE
 
 failed_steps=()
 
@@ -47,7 +48,7 @@ save_stamp() {
 
 run_step() {
   [[ -n $1 ]] || return 0
-  bash -c "$1" || report_failure "$1"
+  bash -c "$1" </dev/null >>"$LOG_FILE" 2>&1 || report_failure "$1"
 }
 
 if [[ -z $INSTALL_COMMAND && -z $ACTIVATE_HOOKS_COMMAND ]]; then
@@ -63,11 +64,12 @@ if inputs_unchanged_since_last_run; then
 fi
 
 rm -f "$STAMP_FILE"
+: >"$LOG_FILE"
 run_step "$INSTALL_COMMAND"
 run_step "$ACTIVATE_HOOKS_COMMAND"
 
 if [[ ${#failed_steps[@]} -gt 0 ]]; then
-  echo "Session setup FAILED for: ${failed_steps[*]}. Run these steps by hand before you commit, or the git hooks will not run."
+  echo "Session setup FAILED for: ${failed_steps[*]}. Their output is in $LOG_FILE. Run these steps by hand before you commit, or the git hooks will not run."
   exit 0
 fi
 

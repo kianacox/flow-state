@@ -13,7 +13,7 @@ Do the steps in order. Each step ends on its completion criterion.
 
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git`. `https://github.com/acme/web.git` and `git@github.com:acme/web.git` both give `acme/web`.
 2. Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
-3. With no PR argument, find the PR for the current branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number'`. When there is none, stop and report "no open PR for this branch".
+3. With no PR argument, find the PR for the current branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number // empty'`. When there is none, stop and report "no open PR for this branch".
 4. Get the PR facts:
 
    ```sh
@@ -68,7 +68,7 @@ Run `git fetch origin <head ref>`. Then:
   git worktree add --detach ../<repo name>-ci-<pr> origin/<head ref>
   ```
 
-  Install the dependencies with the repo's lockfile command (for example `pnpm install --frozen-lockfile` or `npm ci`). A new worktree has no `node_modules`, so the pre-commit hooks skip with no error.
+  Install the dependencies with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`). A new worktree has none of the repo's installed dependencies, so the pre-commit hooks can skip with no error.
 
 **Done when:** the checkout you fix in is at `origin/<head ref>`, with its dependencies installed.
 

@@ -4,7 +4,7 @@ Two layers. The Claude Code hook stops an agent before the command runs. The Git
 
 ## Git guardrails hook
 
-Copy this skill's `scripts/block-dangerous-git.sh` to `.claude/hooks/block-dangerous-git.sh`, and mark it executable (`git update-index --chmod=+x`). It blocks:
+Copy this skill's `scripts/block-dangerous-git.sh` to `.claude/hooks/block-dangerous-git.sh`. Run `git add .claude/hooks/block-dangerous-git.sh`, and after it `git update-index --chmod=+x .claude/hooks/block-dangerous-git.sh`: `update-index` changes only a file that is already in the index. It blocks:
 
 | Command | Blocked when |
 |---|---|
@@ -55,7 +55,19 @@ It pipes hook JSON for 24 blocked and 16 allowed commands and prints one line pe
 
 ## Branch protection
 
-Offer the ruleset in interview topic 9. Show the JSON. Apply it only after the user says yes to it. Without admin rights the call fails with 403 or 404; report that, and give the user the file to apply.
+Offer the ruleset in interview topic 9. Show the JSON. Apply it only after the user says yes to it.
+
+### Plan limits
+
+GitHub's [rulesets availability](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets): "Rulesets are available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, and GitHub Enterprise Cloud." So a **private repo on a Free plan cannot use rulesets**.
+
+Check before you ask topic 9:
+
+1. Visibility: `gh api repos/<repo> --jq .private`. On the new path, the GitHub repo does not exist yet: treat it as private, the publish default, unless the user asked for public.
+2. Plan, when the repo is private: for a user repo, `gh api user --jq .plan.name`; for an org repo, `gh api orgs/<org> --jq .plan.name`. An empty value means the token cannot see the plan: ask the user for it in topic 9.
+3. When the repo is private and the plan is `free`, tell the user before topic 9: rulesets are not available on this plan. Offer a public repo or a paid plan. Mark checklist item 13 report-only.
+
+When a ruleset call fails with 403 or 404, read the message. When it names the plan or an upgrade (for example "Upgrade to GitHub Pro or make this repository public"), report "not available on this plan", and mark item 13 report-only. This is not an error. Else the call failed for want of admin rights: report that, and give the user the file to apply.
 
 Write `<scratch>/ruleset.json`. Put the CI job name in `context`: `ci` for the workflow this skill writes.
 
@@ -93,7 +105,7 @@ Write `<scratch>/ruleset.json`. Put the CI job name in `context`: `ci` for the w
 }
 ```
 
-1. Check for an existing ruleset first: `gh api repos/<repo>/rulesets --jq '.[] | [.id, .name, .enforcement] | @tsv'`. Read each one with `gh api repos/<repo>/rulesets/<id>`. When one already targets the default branch, show the difference and update it with `gh api -X PUT repos/<repo>/rulesets/<id> --input <scratch>/ruleset.json` instead of adding a second.
+1. Check for an existing ruleset first: `gh api repos/<repo>/rulesets --jq '.[] | [.id, .name, .enforcement] | @tsv'`. Read each one with `gh api repos/<repo>/rulesets/<id>`. When one already targets the default branch, update it instead of adding a second. Start `<scratch>/ruleset.json` from the existing ruleset, not from the template: keep its `name`, and keep each rule or setting that is stricter than the template (for example, more required approvals or more required checks). Add only the missing rules. Show the difference, then run `gh api -X PUT repos/<repo>/rulesets/<id> --input <scratch>/ruleset.json`.
 2. Else create it: `gh api repos/<repo>/rulesets --input <scratch>/ruleset.json`.
 3. Confirm: `gh api repos/<repo>/rules/branches/<default branch> --jq '.[].type'` lists `deletion`, `non_fast_forward`, `pull_request` and `required_status_checks`.
 
@@ -103,7 +115,7 @@ Classic branch protection may also exist (`gh api repos/<repo>/branches/<default
 
 ## Workflow token
 
-Offer it in interview topic 9. Apply it only after the user says yes to it. Set the default `GITHUB_TOKEN` permission to read:
+Offer it in interview topic 9 only when checklist item 14 is a gap. Apply it only when item 14 is a gap and the user said yes to it. Set the default `GITHUB_TOKEN` permission to read:
 
 ```sh
 gh api -X PUT repos/<repo>/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false

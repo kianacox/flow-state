@@ -194,9 +194,9 @@ Open the section with the **local-tests line**, in every PR. Reviewers and the a
 
 Take the results from the evidence you hold: your own runs, a subagent's report (`flow-state:implement-spec` runs `flow-state:tdd` in a subagent), or a CI-equivalent run on this branch. Write each command in backticks, with one result per command:
 
-- Each check ran: `` **Local tests:** ran `npm test`: 42 passed; ran `npm run lint`: passed. ``
-- The checks ran, but no test file matched the change: `` **Local tests:** ran `npm run lint`: passed; ran `npm run typecheck`: passed; ran `npm test`: no matching tests. ``
-- Some checks ran, one did not: `` **Local tests:** ran `npm test`: 42 passed; not run `npm run test:e2e`: no Playwright browsers. ``
+- Each check ran: `` **Local tests:** ran `make test`: 42 passed; ran `make lint`: passed. ``
+- The checks ran, but no test file matched the change: `` **Local tests:** ran `make lint`: passed; ran `make typecheck`: passed; ran `make test`: no matching tests. ``
+- Some checks ran, one did not: `` **Local tests:** ran `make test`: 42 passed; not run `make e2e`: no browser installed. ``
 - No check ran: the reason. `` **Local tests:** not run: no Docker. ``
 - A cloud agent with no app environment: `` **Local tests:** not run: no environment. ``
 

@@ -76,6 +76,10 @@ These are the judgement calls. The formatter, linter and type checker enforce th
 
 Keep each rule to one line, with an example when the rule is not obvious.
 
+## Move judgement calls out
+
+On the existing path, read the guidance file line by line. A line is a **judgement call** when it tells a reviewer how to write code and no tool checks it (for example, "prefer small pure functions"). Move each judgement call into `docs/CODING_STANDARDS.md`, under the matching heading of the template below. In the guidance file, keep one pointer: `Read docs/CODING_STANDARDS.md before you write or review code.` A line that a tool could enforce goes into that tool's config, not into either file. Commit the move on its own: `docs: move coding standards out of <guidance file>`.
+
 ## Legacy `CONTEXT.md`
 
 On the existing path, when `CONTEXT.md` exists and `GLOSSARY.md` does not, rename it: `git mv CONTEXT.md GLOSSARY.md`. Do the same for `CONTEXT-MAP.md` → `GLOSSARY-MAP.md`. Update every reference to the old names (`git grep -n CONTEXT`).

@@ -4,7 +4,7 @@ How to read a repo's stack and its current tools from its files. This file holds
 
 ## The four checks
 
-Every repo exposes four **checks**, run from the repo root: **format-check**, **lint**, **typecheck** and **test**. The hooks and CI call these and nothing else. When the stack has no type checker, the typecheck check does not apply; say so in the gap table.
+Every repo exposes four **checks**, run from the repo root: **format-check**, **lint**, **typecheck** and **test**. CI and pre-push call these root commands. pre-commit runs the same tools on the staged files only ([hooks.md](hooks.md#hooks-and-ci)). When the stack has no type checker, the typecheck check does not apply; say so in the gap table.
 
 ## Ecosystem and package manager
 
