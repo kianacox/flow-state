@@ -2,11 +2,69 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`flow-state` is a Claude Code plugin. It takes a change from an idea to a stack of small, reviewed pull requests with green CI. It adds a check at each step, so you can trust the result. It runs in a local terminal and in Claude Code cloud sessions.
+**Agents write code fast. Review is the bottleneck.** flow-state turns an idea into a stack of small, tested, agent-reviewed PRs that you can understand from the ground up.
 
-A skill is a set of instructions that Claude loads when a task needs it. You can also start a skill when you type its command. [Read more about skills](https://code.claude.com/docs/en/skills).
+It is a Claude Code plugin: a set of [skills](https://code.claude.com/docs/en/skills) that take a change from plan to pull requests. Run it with cloud agents or with local agents.
 
-## 30-second start
+[Quick start](#quick-start) · [See a real run](#see-a-real-run) · [The core flow](#the-core-flow) · [Skills](#skills) · [Make it your own](#make-it-your-own)
+
+## Why this exists
+
+I'm a senior software engineer, and I adapted flow-state from the plugin I use at work. Agents gave me far more code, but review didn't get any faster.
+
+Large PRs are hard for everyone. Humans lose bugs in them, and so do review agents. So I started with tracer bullets: thin slices that go through every layer the change needs, each delivering something of value. In a small PR, bugs have fewer places to hide. Read in order, the stack shows you how the feature was built from the ground up.
+
+Then I moved the human effort left. You do the hard thinking first: the plan, the architecture and the slices. Once you approve the slices, agents build under strict rules, and their work passes several checks before it reaches you.
+
+### What shaped it
+
+- **[Matt Pocock's skills](https://github.com/mattpocock/skills):** the base for most of the skills.
+- **[pstack](https://github.com/cursor/plugins/tree/main/pstack), by Lauren Tan:** the worker rules, the proof levels and the comment sweep.
+- **The Pragmatic Programmer:** tracer bullets, root causes, and "don't assume it, prove it".
+- **Anthropic's published guidance:** my north star for how to work with agents.
+- **My own engineering experience:** the slicing rules.
+
+The full attributions are in [Credits](#credits).
+
+## Who does what
+
+**You decide, before any code is written:**
+
+1. Answer questions until the plan has no open decisions.
+2. Review the spec, which is a GitHub issue.
+3. Approve the slice plan.
+
+**Agents then run with no stops. For each slice, they:**
+
+1. Write tests first, at the seams that you agreed.
+2. Get a review from a fresh agent, against your coding standards and the spec.
+3. Get that review fact-checked by a second fresh agent, then fix what is left.
+4. Open a PR with evidence, the merge danger and a short QA plan.
+5. Watch CI and fix the checks that fail. They report any failure that they cannot fix.
+
+**You review and merge.** flow-state never merges.
+
+## Start it, then walk away
+
+The spec and the slices are GitHub issues, so any session can pick them up. You choose where the agents run:
+
+- **Cloud agents:** plan on your laptop. Start a cloud session on the repo, and run `/flow-state:implement-spec <spec number>`. Close the laptop, and come back later to a stack of PRs.
+- **Local agents:** run the same command in your terminal. Keep the computer awake until the run ends.
+
+Cloud sessions need their own plugin setup. See [Cloud sessions](#cloud-sessions).
+
+## See a real run
+
+This is a small demo in a sandbox repo, with one spec and two slices:
+
+| Step | Result |
+|---|---|
+| Spec | [#2 Due dates and overdue filter](https://github.com/kianacox/flow-state-sandbox/issues/2) |
+| Slices | [#3 Due dates on todos](https://github.com/kianacox/flow-state-sandbox/issues/3), then [#4 Overdue filter](https://github.com/kianacox/flow-state-sandbox/issues/4) |
+| First PR | [#5 Add due dates to todos](https://github.com/kianacox/flow-state-sandbox/pull/5): +97 −4, CI green |
+| PR stacked on it | [#6 Add an overdue filter](https://github.com/kianacox/flow-state-sandbox/pull/6): +54 −2, CI green |
+
+## Quick start
 
 You need Claude Code, git, and the [`gh`](https://cli.github.com/) CLI, signed in. Your code must be in a GitHub repo.
 
@@ -15,7 +73,7 @@ You need Claude Code, git, and the [`gh`](https://cli.github.com/) CLI, signed i
    /plugin marketplace add kianacox/flow-state
    /plugin install flow-state@flow-state
    ```
-2. Open Claude Code in your repo. When the repo is new, or has no hooks, CI or `AGENTS.md` yet, run:
+2. Open Claude Code in your repo. For a new repo, or an existing repo with no hooks, CI or `AGENTS.md` yet, run:
    ```
    /flow-state:setting-up-repo
    ```
@@ -26,22 +84,6 @@ You need Claude Code, git, and the [`gh`](https://cli.github.com/) CLI, signed i
    ```
    Claude asks you questions until the plan has no open decisions.
 4. When the grilling is done, run `/flow-state:to-spec`. It writes the spec as a GitHub issue. Then continue with [the core flow](#the-core-flow).
-
-To use the plugin in cloud sessions, see [Install](#install).
-
-## Why this exists
-
-Agents write code fast. Trust is the slow part. Each skill adds one check:
-
-- You stress-test the idea before you build.
-- The spec is a GitHub issue that you can review.
-- You approve the slice plan before any code is written.
-- Each PR is one small slice that ships alone.
-- Tests come first, at seams that you agreed.
-- A fresh agent reviews the code against your standards and the spec, and a second fresh agent fact-checks the review.
-- Each PR body gives evidence, the merge danger and a short QA plan.
-
-The skills are adapted from skills by Matt Pocock, Lauren Tan and Dex Horthy (see [Credits](#credits)). flow-state keeps everything in git and on GitHub, so it works in cloud sessions, which keep nothing between runs.
 
 ## The core flow
 
@@ -88,22 +130,39 @@ flow-state never merges. Then you:
 
 Later CI failures go to Claude Code's built-in **Auto-fix** feature. Auto-fix needs the [Claude GitHub App](https://github.com/apps/claude) on the repo.
 
-## Install
+## Other ways to install
 
-### In a terminal
+[Quick start](#quick-start) installs the plugin in your terminal.
 
-```
-/plugin marketplace add kianacox/flow-state
-/plugin install flow-state@flow-state
-```
-
-### In cloud sessions
+### Cloud sessions
 
 1. Go to [claude.ai/customize/plugins](https://claude.ai/customize/plugins).
 2. Add the marketplace `kianacox/flow-state`, and turn on `flow-state`.
 3. Start a new session.
 
 A plugin that you install only in your local terminal does not reach cloud sessions. Add it in both places to use it in both.
+
+### Make it your own
+
+To change the skills, run the plugin from your own clone:
+
+1. If you installed flow-state from GitHub, remove that version. Both versions have the same name.
+   ```
+   claude plugin uninstall flow-state@flow-state
+   claude plugin marketplace remove flow-state
+   ```
+2. Clone the repo, and install from the clone:
+   ```
+   git clone https://github.com/kianacox/flow-state.git
+   claude plugin marketplace add ./flow-state
+   claude plugin install flow-state@flow-state
+   ```
+3. Edit the files in `plugins/flow-state/skills/`.
+4. Run `/reload-plugins`, or start a new session, to load your edits. You do not need to change the version.
+
+Keep the whole `plugins/flow-state` folder together. The skills call each other by their `flow-state:` names and share [`WORKER.md`](#the-worker-file), so a skill folder that you copy out on its own can break.
+
+To use your edits in cloud sessions, push them to a fork. Then add the fork as the marketplace in [Cloud sessions](#cloud-sessions).
 
 ### Requirements
 
