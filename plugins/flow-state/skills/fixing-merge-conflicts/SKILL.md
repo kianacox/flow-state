@@ -26,7 +26,10 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
    ```
 
    When `mergeable` or `rebaseable` is `null`, GitHub is still computing it. Wait 5 seconds (`sleep 5`) and ask again, up to 5 times.
-4. **Stop** when the head repo is not the base repo (a fork PR), when the head ref is the default branch, or when a ref fails the branch name check in `TRUST.md`.
+4. **Stop** when one of these is true:
+   - The head repo is not the base repo: it is a fork PR.
+   - The head ref is the default branch.
+   - A ref fails the branch name check in `TRUST.md`.
 5. Check whether the **base merged**: a lower PR of the stack has merged, and this branch still holds its commits. Follow [`references/stack.md`](references/stack.md#base-merged). It gives the **new base** and the **upstream** for the rebase.
 6. The PR needs a rebase when one of these is true:
    - it **conflicts**: `mergeable` is `false`, `mergeable_state` is `dirty`, or `rebaseable` is `false`. `mergeable` tests a merge commit only, so a PR can be mergeable and still fail to rebase;

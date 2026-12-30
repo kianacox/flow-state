@@ -3,7 +3,7 @@
 ## Open a pull request
 
 - Make all changes through a pull request. The `main` branch is protected.
-- Make sure the `validate` check passes. You cannot merge until it passes.
+- Make sure the `validate` and `scripts` checks pass. You cannot merge until `validate` passes.
 - Write the PR title as a [Conventional Commit](https://www.conventionalcommits.org/), for example `feat: add the release skill` or `fix: correct the slice order`.
 
 ## Bump the version
@@ -28,10 +28,10 @@ Run this command before you push:
 claude plugin validate . && claude plugin validate plugins/flow-state --profile directory --strict
 ```
 
-Then run the script tests. They need `jq`:
+The `--profile directory` option needs Claude Code 2.1.305 or later.
+
+Then run each script test in `tests/`. They need `jq`:
 
 ```sh
-for test in tests/*.test.sh; do bash "$test" || break; done
+bash tests/read-trusted-issue.test.sh
 ```
-
-The `--profile directory` option needs Claude Code 2.1.305 or later.

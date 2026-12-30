@@ -40,5 +40,5 @@ When the base merged, the old range is `<upstream>..<head sha>`. The old base br
 
 ## Walking the stack
 
-- **Down**: the PR whose head is this PR's base: `gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open"`.
-- **Up**: the open PRs whose base is this PR's head: `gh api "repos/<repo>/pulls?base=<head ref>&state=open"`. Leave out fork PRs (`TRUST.md`). A branch can have more than one PR above it (fan-out). Cascade to each.
+- **Down**: the PR whose head is this PR's base: `gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=open" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.ref] | @tsv'`.
+- **Up**: the open PRs whose base is this PR's head: `gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.ref] | @tsv'`. A branch can have more than one PR above it (fan-out). Cascade to each.

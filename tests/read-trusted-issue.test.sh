@@ -21,6 +21,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 response="$FAKE_GITHUB/$endpoint/response.json"
+if [[ -f $FAKE_GITHUB/$endpoint/error ]]; then
+  echo '{"message":"error"}'
+  echo "gh: $(cat "$FAKE_GITHUB/$endpoint/error")" >&2
+  exit 1
+fi
 if [[ ! -f $response ]]; then
   echo '{"message":"Not Found","status":"404"}'
   echo 'gh: Not Found (HTTP 404)' >&2
@@ -36,12 +41,18 @@ respond() {
   printf '%s' "$2" > "$FAKE_GITHUB/$1/response.json"
 }
 
+refuse() {
+  rm -rf "$FAKE_GITHUB/$1"
+  mkdir -p "$FAKE_GITHUB/$1"
+  printf '%s' "$2" > "$FAKE_GITHUB/$1/error"
+}
+
 grant() {
   respond "repos/acme/web/collaborators/$1/permission" "{\"permission\":\"$2\"}"
 }
 
 issue_by() {
-  respond repos/acme/web/issues/12 "{\"number\":12,\"title\":\"Tag filter\",\"state\":\"open\",\"html_url\":\"https://github.test/12\",\"user\":{\"login\":\"$1\"},\"labels\":[{\"name\":\"spec\"}],\"body\":\"Filter items by tag\"}"
+  respond repos/acme/web/issues/12 "{\"number\":12,\"title\":\"Tag filter\",\"state\":\"open\",\"user\":{\"login\":\"$1\"},\"labels\":[{\"name\":\"spec\"}],\"body\":\"Filter items by tag\"}"
 }
 
 start_scenario() {
@@ -95,12 +106,13 @@ done
 
 start_scenario "an issue is withheld when GitHub refuses the permission check"
 issue_by outsider
+refuse repos/acme/web/collaborators/outsider/permission "Must have push access to view collaborator permission. (HTTP 403)"
 read_issue acme/web 12
 expect_exit 1
 expect_hidden "Filter items by tag"
 
 start_scenario "an issue by a deleted account is withheld"
-respond repos/acme/web/issues/12 '{"number":12,"title":"Tag filter","state":"open","html_url":"https://github.test/12","user":null,"labels":[],"body":"Filter items by tag"}'
+respond repos/acme/web/issues/12 '{"number":12,"title":"Tag filter","state":"open","user":null,"labels":[],"body":"Filter items by tag"}'
 read_issue acme/web 12
 expect_exit 1
 expect_hidden "Filter items by tag"
@@ -143,7 +155,30 @@ for arguments in "acme/web" "acme 12" "acme/web 12;id" "acme/web/issues 12"; do
   expect_shown "usage:"
 done
 
-# NEXT
+for error in "Bad Gateway (HTTP 502)" "API rate limit exceeded for user (HTTP 403)"; do
+  start_scenario "a failed permission check for the issue author is an API error: $error"
+  refuse repos/acme/web/collaborators/maintainer/permission "$error"
+  read_issue acme/web 12
+  expect_exit 2
+  expect_hidden "Filter items by tag"
+
+  start_scenario "a failed permission check never drops a spec update silently: $error"
+  grant second-maintainer write
+  refuse repos/acme/web/collaborators/second-maintainer/permission "$error"
+  respond repos/acme/web/issues/12/comments '[{"id":4,"html_url":"https://github.test/c4","user":{"login":"second-maintainer"},"body":"## Spec update\nSort"}]'
+  read_issue acme/web 12
+  expect_exit 2
+done
+
+for heading in "## Spec Update" "### spec update" "##  Spec update:"; do
+  start_scenario "a hand-written heading counts as a spec update: $heading"
+  respond repos/acme/web/issues/12/comments "[{\"id\":5,\"html_url\":\"https://github.test/c5\",\"user\":{\"login\":\"maintainer\"},\"body\":\"$heading\\nSort by date\"}]"
+  respond repos/acme/web/issues/comments/5 "{\"body\":\"$heading\\nSort by date\"}"
+  read_issue acme/web 12
+  expect_exit 0
+  expect_shown "Sort by date"
+done
+
 if [[ $failures -gt 0 ]]; then
   echo "$failures check(s) failed"
   exit 1

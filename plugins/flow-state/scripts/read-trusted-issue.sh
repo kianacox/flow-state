@@ -19,9 +19,16 @@ stop_on_api_error() {
   exit "$EXIT_API_ERROR"
 }
 
+is_refusal() {
+  [[ $1 != *"rate limit"* && $1 == *"(HTTP 40"[34]")"* ]]
+}
+
 can_write() {
   local login=$1 permission
-  permission=$(gh api "repos/$repo/collaborators/$login/permission" --jq .permission) || return 1
+  if ! permission=$(gh api "repos/$repo/collaborators/$login/permission" --jq .permission 2>&1); then
+    is_refusal "$permission" && return 1
+    stop_on_api_error "the permission of $login"
+  fi
   [[ $permission == admin || $permission == write ]]
 }
 
@@ -38,7 +45,7 @@ issue_text=$(gh api "$issue_endpoint" --jq '"title: \(.title)\nstate: \(.state)\
 
 spec_updates=$(gh api --paginate "$issue_endpoint/comments?per_page=100" --jq '
   .[]
-  | select((.body // "") | test("^\\s*## Spec update"))
+  | select((.body // "") | test("^\\s*#+\\s*spec update"; "i"))
   | [.user.login // "ghost", .id, .html_url]
   | @tsv') || stop_on_api_error "the comments of issue #$issue"
 

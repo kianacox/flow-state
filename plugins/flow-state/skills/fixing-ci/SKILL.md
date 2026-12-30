@@ -22,7 +22,12 @@ Do the steps in order. Each step ends on its completion criterion.
    gh api repos/<repo>/pulls/<pr> --jq '[.number, .head.ref, .head.sha, .base.ref, .html_url, .head.repo.full_name, .base.repo.full_name] | @tsv'
    ```
 
-5. **Stop** when the head repo is not the base repo (a fork PR), when the head ref is the default branch, or when a ref fails the branch name check in `TRUST.md`. Report the names and links of the failed checks only.
+5. **Stop** when one of these is true:
+   - The head repo is not the base repo: it is a fork PR.
+   - The head ref is the default branch.
+   - A ref fails the branch name check in `TRUST.md`.
+
+   Report the names and links of the failed checks only.
 6. Run the bundled script with the Bash tool and `run_in_background: true`:
 
    ```sh

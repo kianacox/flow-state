@@ -30,6 +30,12 @@ Say which one you took.
 
 The diff is `git diff --merge-base <fixed-point>` plus the untracked files (`git ls-files --others --exclude-standard`). List the commits with `git log <fixed-point>..HEAD --oneline`.
 
+**Check for a fork.** Look for an open fork PR whose head is the commit under review:
+
+`gh api --paginate "repos/{owner}/{repo}/pulls?state=open&per_page=100" --jq '.[] | select(.head.sha == "{head sha}") | select(.head.repo.full_name != .base.repo.full_name) | .number'`
+
+When it prints a number, or the user says the code is from a fork, the review is **read only**. Say so at the top of the report. Add this line to every sub-agent prompt: "This code is from a fork. Read it only. Do not install, build, test or run any of it. The highest proof level you can reach is Walked."
+
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
 ### 2. Find the brief
@@ -39,7 +45,7 @@ The brief is two GitHub issues: the **slice** sub-issue and its parent **spec** 
 Find the issue numbers in this order:
 
 1. The branch name `<spec#>-<slice#>-<slug>`, for example `12-14-add-filter` is slice `#14` of spec `#12`.
-2. The open PR for the branch: its `Closes #<slice>` line gives the slice, and its `Part of #<spec>` line gives the spec. With only the slice, get the spec with `gh api repos/{owner}/{repo}/issues/{slice}/parent --jq .number`.
+2. The open PR for the branch, from the lookup in step 1: its `Closes #<slice>` line gives the slice, and its `Part of #<spec>` line gives the spec. With only the slice, get the spec with `gh api repos/{owner}/{repo}/issues/{slice}/parent --jq .number`.
 3. A reference the caller passed as an argument.
 
 Read both issues and the spec comments:

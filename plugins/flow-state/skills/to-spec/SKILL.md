@@ -46,7 +46,9 @@ Done when GitHub returns the issue number. Give the user the issue URL, and offe
 
 ### 5. Change a published spec
 
-The issue body is always the current spec. For each later change to the spec:
+The issue body is always the current spec. For each later change to the spec, first check the author as in step 4. On exit `1`, publish the changed spec as a new issue instead.
+
+On exit `0`:
 
 1. Edit the body: `gh api -X PATCH repos/{owner}/{repo}/issues/{n} -F body=@<file>`.
 2. Add a comment that starts with `## Spec update` and says what changed and why:
