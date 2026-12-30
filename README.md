@@ -284,8 +284,8 @@ Then restart Claude Code. To get updates automatically, turn on auto-update for 
 flow-state collects no data and sends nothing to a service of its own. It works in your repo and on GitHub, as the signed-in user, through `gh`.
 
 - **It runs without a stop** after you approve the slices: it commits, pushes and opens pull requests. It never merges.
-- **It force-pushes** with a lease, only to the pull request branch you name and the pull requests stacked on it.
-- **It trusts only people with write access** to change what it builds, and it stops on pull requests from forks.
+- **It force-pushes** with a lease, only to slice branches and to pull requests in the same stack as the one you name.
+- **It trusts only people with write access** to change what it builds. It never builds, runs or pushes to a pull request from a fork.
 - **It changes repo settings and adds hooks** only after you approve each one.
 
 The [plugin README](plugins/flow-state/README.md#data-and-permissions) has the full list. See also [Privacy](PRIVACY.md).

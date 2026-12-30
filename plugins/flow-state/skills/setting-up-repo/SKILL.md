@@ -121,7 +121,7 @@ When `git remote get-url origin` already gives a GitHub repo, skip steps 1 and 2
 
 ### Existing path
 
-1. Open the PR with `flow-state:pr`, on its **Open it** path.
+1. Open the PR with the repo's own skill or command, when it has one. Otherwise use `flow-state:pr`, on its **Open it** path.
 2. Wait for the CI check to report on the PR head. Poll `gh api repos/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status] | @tsv'` in a short sleep loop. Use the CI job's name in the ruleset.
 3. Apply each setting the user approved, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). Set the workflow token only when checklist item 14 is a gap and the user approved it.
 

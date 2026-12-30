@@ -66,10 +66,10 @@ Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merg
 ## 3. Rebase
 
 ```sh
-git -c rerere.enabled=true rebase origin/<base ref>
+git rebase origin/<base ref>
 ```
 
-When the base merged, rebase onto the new base and drop the merged PR's commits: `git -c rerere.enabled=true rebase --onto origin/<new base> <upstream>`.
+When the base merged, rebase onto the new base and drop the merged PR's commits: `git rebase --onto origin/<new base> <upstream>`.
 
 During a rebase, `--ours` is the **base** side and `--theirs` is the PR commit being replayed.
 
@@ -79,7 +79,7 @@ Sort each conflict hunk into one **kind**, and resolve it:
 - **Semantic**: both sides changed the same logic or behaviour in different ways. Resolve it by the **intent** from step 1.8. Read both commit messages. Keep what the base side does, unless the spec or slice says this slice changes that behaviour. Make the result do what the slice's "User sees" says. Write down one sentence of reason for each semantic choice: the report needs it.
 - **Lockfile** (the file the package manager writes to pin versions, for example `Cargo.lock`, `uv.lock`, `go.sum`, `Gemfile.lock` or `package-lock.json`): never merge it by hand. Take the base side (`git checkout --ours <lockfile>`; in a rebase, "ours" is the base). Finish resolving the manifest it belongs to. Then regenerate the lockfile with the repo's install command (find it in CI, the manifest scripts or `AGENTS.md`), and stage it.
 
-After each commit's conflicts are resolved, `git add` the files, then `git -c rerere.enabled=true rebase --continue`. Keep a list of every conflicted file, its kind, how you resolved it, and the reason for each semantic choice.
+After each commit's conflicts are resolved, `git add` the files, then `git rebase --continue`. Keep a list of every conflicted file, its kind, how you resolved it, and the reason for each semantic choice.
 
 **Done when:** the rebase is complete, `git status` is clean, and `git diff --check` reports no conflict markers.
 

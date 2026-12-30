@@ -25,9 +25,10 @@ flow-state collects no data and sends nothing to a service of its own. It has no
 
 ### Network
 
-- **GitHub:** the skills call GitHub through `gh`. They read and write issues, sub-issues, pull requests, comments, check runs, workflow runs, rulesets and repo settings in the repo you work in. They can also read public release data of the GitHub Actions they set up.
+- **GitHub:** the skills call GitHub through `gh`. They read and write issues, sub-issues, pull requests, comments, check runs, workflow runs, rulesets and repo settings in the repo you work in. `setting-up-repo` also reads your login, your user or organisation plan, and public release data of the GitHub Actions it sets up.
 - **Bundled scripts:** `read-trusted-issue.sh` and `wait-for-checks.sh` call GitHub through `gh`. No other bundled script makes a network call of its own.
 - **Your repo's commands:** the skills run the install, lint, typecheck and test commands that your repo defines. These can download packages.
+- **New tools and audits:** `setting-up-repo` installs the tools you agree. It also runs your package manager's audit command, for example `npm audit`. That command can send your dependency names and versions to the package registry.
 - **Documentation:** an agent can read public documentation when a task needs it.
 
 What the skills write to GitHub is as public as your repo. This includes specs, test output in pull requests, and comments.
@@ -36,14 +37,15 @@ What the skills write to GitHub is as public as your repo. This includes specs, 
 
 After you approve the slices, `implement-spec` runs to the end with no more questions. It starts subagents, makes worktrees, commits, pushes branches, opens pull requests and fixes their CI.
 
-`fixing-ci` and `fixing-merge-conflicts` also commit and push without a question.
+`fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs` also commit and push without a question. `fixing-bugs` opens a pull request.
 
 ### git
 
-- The skills push to the branch you work on, to slice branches, and to the pull requests stacked on them.
+- The skills push to the branch you work on, to slice branches, and to pull requests in the same stack.
 - `fixing-merge-conflicts` rebases the pull request you name and every pull request stacked on it. It force-pushes each one with `--force-with-lease`.
+- `fixing-ci` can fix a lower pull request of the stack, when the failure comes from there. It then rebases and force-pushes every pull request above that one.
 - The skills are told never to push to the default branch, except for the first commit of a new repo that `setting-up-repo` creates.
-- They stop on a pull request from a fork.
+- They never build, run or push to a pull request from a fork. `code-review` can read its diff.
 
 ### Text from other people
 
