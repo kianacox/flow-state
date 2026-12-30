@@ -19,10 +19,12 @@ Rules for every step:
 
 Look at the working directory:
 
-- **New**: no git repo, no commits, or no project files. Project files are a manifest or toolchain file, for example `package.json`, `pyproject.toml`, `rokit.toml`, `go.mod`, `Cargo.toml`. A README, a licence and a `.gitignore` alone do not count.
+- **New**: no git repo, no commits, or no project files. Project files are a manifest, lockfile or toolchain file ([`references/detection.md`](references/detection.md)). A README, a licence and a `.gitignore` alone do not count.
 - **Existing**: anything else.
 
-Also find the **stack** (from the manifest and lockfiles), the package manager, and whether it is a **monorepo** (`pnpm-workspace.yaml`, `workspaces`, `turbo.json`, `nx.json`, a uv workspace).
+On the existing path, also find the ecosystem, the package manager, the current commands for the four checks, the hook tool, and whether it is a **monorepo**. Use [`references/detection.md`](references/detection.md).
+
+This skill holds the process, not tool picks. The repo's files show what it uses. For anything missing, you propose and the user decides in the interview.
 
 **Done when:** you have told the user which path you take, and why, in one line.
 
@@ -34,22 +36,28 @@ Run every probe in [`references/checklist.md`](references/checklist.md). Show th
 
 ## 3. Interview
 
-Run `flow-state:grilling` with the Skill tool. Give it these topics as the design tree, and the recommended answers for the stack from [`references/stacks.md`](references/stacks.md) and [`references/hooks.md`](references/hooks.md). Tell it that this tree has no test-seams branch, and that after the user confirms the summary, control returns to this skill, not `flow-state:to-spec`.
+Run `flow-state:grilling` with the Skill tool. Give it these topics as the design tree. Tell it that this tree has no test-seams branch, and that after the user confirms the summary, control returns to this skill, not `flow-state:to-spec`.
 
 | # | Topic | Opened by checklist gap |
 |---|---|---|
-| 1 | Stack and package manager | 3–6, 9, when not clear from the files |
+| 1 | Stack and package manager; the install command; how a cloud session installs the toolchain ([`references/hooks.md`](references/hooks.md#cloud-setup)) | 3–6, 9, 11, or when not clear from the files |
 | 2 | Formatter and linter, and how strict the rules are | 3, 4 |
 | 3 | Test runner and test style | 6 |
 | 4 | Typecheck strictness | 5 |
 | 5 | Commit convention: Conventional Commits, allowed types and scopes | 8 |
-| 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests) | 7 |
+| 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests). New repos: how lefthook is installed, and the command that activates it ([`references/hooks.md`](references/hooks.md#hook-tool)) | 7, 11 |
 | 7 | Coding-standards judgement calls: naming, errors, module boundaries, comments | 2 |
 | 8 | What agents must never do in this repo | 1 |
 | 9 | Guardrails and branch protection. Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) | 12–14 |
 
 - **New path:** all topics.
-- **Existing path:** only the topics the gaps open. Recommend the repo's current tools first.
+- **Existing path:** only the topics the gaps open.
+
+Recommended answers for topics 1–4:
+
+- Recommend the tools the repo already uses first.
+- For a missing tool, propose the ecosystem's current common choice, with one line on why. Offer one or two other choices. When you are not sure what is current, say so.
+- The user decides. Do not pick a tool for the user.
 
 Do not ask about a glossary or ADRs. `flow-state:domain-modeling` creates them later.
 
@@ -60,8 +68,8 @@ Do not ask about a glossary or ADRs. `flow-state:domain-modeling` creates them l
 ### New path
 
 1. `git init -b main` when there is no repo. Use another branch name only when the user asked for it.
-2. Scaffold the stack from [`references/stacks.md`](references/stacks.md): manifest, tool configs, one small module and one passing test. Install with the package manager, so the lockfile exists.
-3. Write the hooks, the commit-msg check and CI from [`references/hooks.md`](references/hooks.md).
+2. Build the minimal project from the interview answers: the manifest, the config for each agreed tool, the four check commands at the root, one small module and one passing test. Add tools with the package manager, pinned to the latest stable version, so the lockfile exists. Do not copy version numbers from memory. Add a `.gitignore` for the build output and the tool caches.
+3. Install lefthook as agreed in topic 6. Write the lefthook config, the commit-msg check and CI from [`references/hooks.md`](references/hooks.md).
 4. Write `AGENTS.md`, `CLAUDE.md` and `docs/CODING_STANDARDS.md` from [`references/guidance.md`](references/guidance.md).
 5. Write the cloud setup ([`references/hooks.md`](references/hooks.md#cloud-setup)) and the git guardrails hook ([`references/guardrails.md`](references/guardrails.md)) into one `.claude/settings.json`.
 
@@ -81,9 +89,10 @@ Run each check and fix what fails before you go on:
 2. Prove the hooks, as in [`references/hooks.md`](references/hooks.md#prove-the-hooks). On the new path, the first commit is the proof: `chore: set up the repo`. A bad message fails the commit-msg hook.
 3. The CI workflow runs the same commands as the hooks. Compare them line by line.
 4. `bash -n` passes on every script under `.claude/hooks/` and on `scripts/check-commit-msg.sh` when present.
-5. `.claude/settings.json` parses as JSON (`jq . .claude/settings.json`, or `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json','utf8'))"`).
+5. `.claude/settings.json` parses as JSON (`jq . .claude/settings.json`, or another JSON parser on the machine).
 6. The guardrails test passes: `bash ${CLAUDE_SKILL_DIR}/scripts/test-guardrails.sh .claude/hooks/block-dangerous-git.sh`.
-7. `git ls-files` lists the lockfile.
+7. The cloud setup runs, as in [`references/hooks.md`](references/hooks.md#cloud-setup).
+8. `git ls-files` lists the lockfile, when the package manager writes one.
 
 **Done when:** every check above passed, and you hold the output of each.
 

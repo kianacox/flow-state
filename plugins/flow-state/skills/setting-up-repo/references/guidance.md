@@ -11,7 +11,7 @@ The guidance file is the always-loaded context for every agent in the repo. Ever
 
 Only what the agent cannot find by looking:
 
-- **Commands**: the four checks and the install command, as the root script names. The scripts themselves stay in the manifest.
+- **Commands**: the four checks, the install command and the hook activation, as the root command names. The scripts themselves stay in the manifest or task runner. Drop the activation when the install already runs it.
 - **Docs**: one line per doc, with the condition to read it.
 - **Never**: what agents must never do in this repo. Phrase each line with its positive target first.
 
@@ -28,9 +28,9 @@ Fill it from the interview. Remove a line that does not apply.
 
 Run every command from the repo root.
 
-- Install: `pnpm install`
-- Format: `pnpm format`
-- Check before you push: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test`
+- Install: `<install command>`, then `<hook activation command>`
+- Format: `<format command>`
+- Check before you push: `<format-check> && <lint> && <typecheck> && <test>`
 
 The git hooks run the same checks. CI runs them again on every PR.
 
@@ -43,7 +43,7 @@ The git hooks run the same checks. CI runs them again on every PR.
 ## Never
 
 - Commit through the git hooks. Never pass `--no-verify`.
-- Write Conventional Commit messages. Allowed types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`.
+- Write Conventional Commit messages. Allowed types: <types from interview topic 5>.
 - Change dependencies only with the package manager, so the lockfile stays in step.
 - <repo-specific line from interview topic 8>
 ```

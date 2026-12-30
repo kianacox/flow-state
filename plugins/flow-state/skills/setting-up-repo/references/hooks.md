@@ -10,131 +10,42 @@ Default stages. The interview can change them (topic 6):
 | commit-msg | Conventional Commit check | The message |
 | pre-push | typecheck and tests | Whole repo, through the root checks |
 
-**Monorepos:** the hooks call root scripts only. Do not add per-package hooks.
+**Monorepos:** the hooks call root commands only. Do not add per-package hooks.
 
-**Tool per stack:**
+## Hook tool
 
 | Repo | Tool |
 |---|---|
-| New Node/TS | husky + lint-staged + commitlint |
-| New Python | pre-commit framework |
-| New Luau, any other new stack | lefthook |
-| Existing repo | Keep its tool: husky, pre-commit, lefthook, or raw `.githooks` with `core.hooksPath` |
+| New repo, any stack | lefthook |
+| Existing repo | Keep its tool. See [existing hook tools](#existing-hook-tools) |
 
-Every tool must activate on install, so a fresh clone and a cloud session get the hooks with no extra step.
+Every tool must activate on install, so a fresh clone and a cloud session get the hooks with no extra step past the install line in `AGENTS.md`.
+
+**How lefthook is installed** is an interview answer (topic 6). Offer the options the repo's ecosystem has, for example a dev dependency in its package manager, or a pin in its toolchain manager. Pick one that the lockfile or toolchain file pins, so every clone gets the same version. Pin it to the latest stable version when you install it. Do not copy a version number from memory.
 
 ## Conventional Commits
 
-Write the allowed types and scopes from interview topic 5 into the commit-msg check. Recommended types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. Recommended scopes: any, or none. `flow-state:pr` writes PR titles in the same form.
+Copy this skill's `scripts/check-commit-msg.sh` to `scripts/check-commit-msg.sh` in the repo, and mark it executable (`git update-index --chmod=+x`). Edit `ALLOWED_TYPES` and `ALLOWED_SCOPES` at its top from interview topic 5 (`|`-separated; empty scopes means any scope). It accepts `Merge`, `Revert`, `fixup!`, `squash!` and `amend!` messages.
 
-For lefthook and raw `.githooks`, copy this skill's `scripts/check-commit-msg.sh` to `scripts/check-commit-msg.sh` in the repo. Edit `ALLOWED_TYPES` and `ALLOWED_SCOPES` at its top (`|`-separated; empty scopes means any scope). It accepts `Merge`, `Revert`, `fixup!` and `squash!` messages.
+Recommended types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`. Recommended scopes: any, or none. `flow-state:pr` writes PR titles in the same form.
 
-## husky
-
-`prepare: "husky"` in `package.json` activates the hooks on install. Run `pnpm exec husky init` once, then replace the files. Use the repo's package manager in place of `pnpm`.
-
-`.husky/pre-commit`:
-
-```sh
-pnpm exec lint-staged
-```
-
-`.husky/commit-msg`:
-
-```sh
-pnpm exec commitlint --edit "$1"
-```
-
-`.husky/pre-push`:
-
-```sh
-pnpm typecheck && pnpm test
-```
-
-`.lintstagedrc.json`:
-
-```json
-{
-  "*": "prettier --ignore-unknown --write",
-  "*.{ts,tsx,js,mjs,cjs}": "eslint --fix"
-}
-```
-
-`commitlint.config.js` (with `"type": "module"`):
-
-```js
-export default {
-  extends: ["@commitlint/config-conventional"],
-  rules: {
-    "type-enum": [2, "always", ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]],
-  },
-};
-```
-
-Add `"scope-enum": [2, "always", [<scopes>]]` when the user chose fixed scopes.
-
-## pre-commit framework
-
-Activate with `uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push`. The cloud script runs it. Locally, tell the user to run it once after clone, and put it in the `AGENTS.md` install line.
-
-`.pre-commit-config.yaml`:
-
-```yaml
-default_install_hook_types: [pre-commit, commit-msg, pre-push]
-default_stages: [pre-commit]
-repos:
-  - repo: local
-    hooks:
-      - id: ruff-format
-        name: ruff format
-        entry: uv run ruff format
-        language: system
-        types: [python]
-      - id: ruff-check
-        name: ruff check
-        entry: uv run ruff check --fix
-        language: system
-        types: [python]
-      - id: conventional-commit
-        name: conventional commit
-        entry: scripts/check-commit-msg.sh
-        language: script
-        stages: [commit-msg]
-      - id: mypy
-        name: mypy
-        entry: uv run mypy .
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-      - id: pytest
-        name: pytest
-        entry: uv run pytest
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [pre-push]
-```
-
-`default_stages` keeps the format and lint hooks off the other stages. Copy `scripts/check-commit-msg.sh` from this skill as described above, and `git update-index --chmod=+x scripts/check-commit-msg.sh`.
+Every hook tool calls this script for the commit-msg stage. When an existing repo already checks messages with another tool, keep that tool, and align its allowed types with topic 5.
 
 ## lefthook
 
-Activate with `lefthook install`. The cloud script runs it.
-
-`lefthook.yml` (Luau example; swap in the stack's commands):
+`lefthook.yml`. Put the agreed commands in place of the `<...>` parts:
 
 ```yaml
 pre-commit:
   parallel: true
   commands:
     format:
-      glob: "*.{lua,luau}"
-      run: stylua {staged_files}
+      glob: "<globs for the source files>"
+      run: <format command> {staged_files}
       stage_fixed: true
     lint:
-      glob: "*.{lua,luau}"
-      run: selene {staged_files}
+      glob: "<globs for the source files>"
+      run: <lint command> {staged_files}
 
 commit-msg:
   commands:
@@ -144,14 +55,25 @@ commit-msg:
 pre-push:
   commands:
     typecheck:
-      run: luau-lsp analyze src
+      run: <typecheck command>
     test:
-      run: lune run tests/init.luau
+      run: <test command>
 ```
 
-## Raw `.githooks`
+When a format or lint command cannot take a file list, drop `{staged_files}` and `glob`, and run it on the whole repo.
 
-Keep the repo's scripts. Add the missing stages as `.githooks/pre-commit`, `.githooks/commit-msg` and `.githooks/pre-push`, each a bash script that calls the root checks. Mark each executable with `git update-index --chmod=+x`. Activation is `git config core.hooksPath .githooks`; the cloud script runs it, and the `AGENTS.md` install line tells people to run it.
+Activate with `lefthook install`, run through the agreed install (for example, through the package manager's run command). When the ecosystem has a post-install script, call `lefthook install` from it, so the install line activates the hooks. Else put it in the `AGENTS.md` install line, after the dependency install.
+
+## Existing hook tools
+
+Keep the tool and its files. Add only the missing stages. Each stage calls the root checks, and the commit-msg stage calls `scripts/check-commit-msg.sh` unless the repo already checks messages.
+
+| Tool | Found by | Add a stage | Activation |
+|---|---|---|---|
+| lefthook | `lefthook.yml`, `lefthook.yaml`, `.lefthook.yml` | A block as [above](#lefthook) | `lefthook install` |
+| husky | `.husky/` | A file `.husky/<stage>` holding the command. commit-msg: `bash scripts/check-commit-msg.sh "$1"` | The `prepare` script in `package.json` runs `husky`. The package manager's install runs it |
+| pre-commit framework | `.pre-commit-config.yaml` | A `repo: local` hook with `stages: [<stage>]`. For pre-push hooks, set `pass_filenames: false` and `always_run: true`. commit-msg: `entry: scripts/check-commit-msg.sh`, `language: script`. Set `default_install_hook_types: [pre-commit, commit-msg, pre-push]` and `default_stages: [pre-commit]` | `pre-commit install`, run through the repo's Python environment |
+| Raw hooks | `git config core.hooksPath`, `.githooks/` | A bash script `.githooks/<stage>` that calls the root checks, marked executable with `git update-index --chmod=+x` | `git config core.hooksPath .githooks` |
 
 ## Prove the hooks
 
@@ -165,7 +87,7 @@ Keep the repo's scripts. Add the missing stages as `.githooks/pre-commit`, `.git
 
 3. Run `git hook run pre-push`. It must pass.
 
-`git hook run` needs git 2.36 or later. It honours `core.hooksPath`, so it works with husky and raw `.githooks` too.
+`git hook run` needs git 2.36 or later. It honours `core.hooksPath`, so it works with every tool above.
 
 ## CI
 
@@ -187,7 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      <setup steps for the stack>
+      <setup steps>
       - run: <install from the lockfile>
       - run: <format-check>
       - run: <lint>
@@ -195,32 +117,26 @@ jobs:
       - run: <test>
 ```
 
-Setup steps. Use the latest major version of each action:
-
-- **Node with pnpm:** `pnpm/action-setup` (reads `packageManager`), then `actions/setup-node` with `node-version: lts/*` and `cache: pnpm`. Install: `pnpm install --frozen-lockfile`. With npm: `actions/setup-node` with `cache: npm`, then `npm ci`.
-- **Python with uv:** `astral-sh/setup-uv`. Install: `uv sync --frozen`.
-- **Luau with rokit:**
-
-  ```yaml
-  - run: curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
-  - run: echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
-  - run: rokit install --no-trust-check
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
-  ```
-
-- **Other stacks:** the stack's official setup action, then the user's install command.
+- **Setup steps:** the ecosystem's official setup action, or the toolchain manager's, with its dependency cache turned on. Use the latest major version of each action.
+- **Install:** the package manager's locked install, which fails when the lockfile is out of step with the manifest. Use the same command as the cloud setup.
+- CI does not need lefthook. It runs the checks directly.
 
 ## Cloud setup
 
-Copy this skill's `scripts/session-start.sh` to `.claude/hooks/session-start.sh`, and mark it executable (`git update-index --chmod=+x`). It exits at once unless `CLAUDE_CODE_REMOTE=true`. In a cloud session it:
+Cloud sessions start from a fresh clone with nothing installed for the repo. The SessionStart hook runs the install that interview topic 1 agreed, then activates the git hooks.
 
-1. installs rokit when `rokit.toml` exists, and adds `~/.rokit/bin` to the session `PATH`;
-2. installs from the lockfile it finds (`pnpm install --frozen-lockfile`, `yarn install --immutable`, `npm ci`, `uv sync --frozen`);
-3. activates the git hooks (husky through `prepare`, `pre-commit install` for all three stages, `lefthook install`, or `core.hooksPath .githooks`);
-4. skips all of this on resume when the lockfiles and configs are unchanged.
+Copy this skill's `scripts/session-start.sh` to `.claude/hooks/session-start.sh`, and mark it executable (`git update-index --chmod=+x`). Set the values at its top:
 
-It prints one line. Claude reads it as session context, so a failed step is visible. Add lines for any stack the script does not cover.
+| Value | Holds |
+|---|---|
+| `INSTALL_COMMAND` | The agreed install, as one shell command: the toolchain install, then the locked dependency install. When it needs more than one line, write it to `.claude/hooks/install.sh` and set `INSTALL_COMMAND="bash .claude/hooks/install.sh"` |
+| `ACTIVATE_HOOKS_COMMAND` | The agreed activation, for example `lefthook install` through the package manager. Leave it empty when the install already activates the hooks |
+| `SESSION_PATH_DIRS` | Folders the install puts tools in that are not on `PATH`, for example a toolchain manager's `bin` folder. `~` is allowed. Empty when none |
+| `INSTALL_INPUTS` | Every file the install reads: the lockfile, the manifest, the toolchain file, the hook config, and `.claude/hooks/install.sh` when present. Keep `.claude/hooks/session-start.sh` first |
+
+The script exits at once unless `CLAUDE_CODE_REMOTE=true`. In a cloud session, it adds `SESSION_PATH_DIRS` to the session `PATH`, runs the two commands, and prints one line. Claude reads that line as session context. A failed command shows as `Session setup FAILED for: <command>`, and the script still exits 0, so the session starts. When every file in `INSTALL_INPUTS` is unchanged since the last good run, it skips the commands.
+
+Prove it before you commit: run `CLAUDE_CODE_REMOTE=true CLAUDE_PROJECT_DIR="$PWD" bash .claude/hooks/session-start.sh` from the repo root. It must print `Session setup: dependencies and git hooks are installed.`
 
 Add the hook to `.claude/settings.json`. Merge into existing `hooks`; keep every other setting:
 
@@ -242,4 +158,4 @@ Add the hook to `.claude/settings.json`. Merge into existing `hooks`; keep every
 }
 ```
 
-Cloud sessions pre-install Node, npm, pnpm, yarn, Python, uv, pip, Go, Rust, git, gh and jq. The install needs network access to the registries; the default **Limited** level allows the common ones.
+Cloud sessions pre-install common language runtimes and package managers, plus git, gh and jq. A tool that is not pre-installed must come from the agreed install. The install needs network access to the hosts it downloads from. The default **Limited** network level allows the common package registries. A toolchain download from another host may need the user to allow that host in the environment settings; say so in the report.
