@@ -172,7 +172,7 @@ To use your edits in cloud sessions, push them to a fork. Then add the fork as t
 | [`gh`](https://cli.github.com/), signed in | All GitHub calls. In cloud sessions, the GitHub proxy handles the sign-in |
 | A GitHub repo | Specs and slices are issues. Work ships as PRs |
 
-All GitHub calls use `gh api` with REST endpoints. The skills never use `gh pr`, `gh issue` or GraphQL, because cloud sessions reject GraphQL.
+All GitHub calls use `gh api` with REST endpoints, and `gh run` for CI runs. The skills never use `gh pr`, `gh issue` or GraphQL, because cloud sessions reject GraphQL.
 
 ## Skills
 
@@ -242,8 +242,9 @@ Read <plugin root>/WORKER.md before anything else.
 `WORKER.md` tells the subagent:
 
 - **Where to work**: only in a git worktree, branched from the freshly fetched default branch.
-- **Which skill to use** for each job: `tdd` to build, `code-review` to review, `pr` for PR bodies, `fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs`.
+- **Which skill to use** for each job. Your repo's own command comes first. When there is none: `tdd` to build, `code-review` to review, `pr` for PR bodies, `fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs`.
 - **How to call GitHub**: `gh api` REST only.
+- **What to trust**: only people with write access can change the work. The rules are in [`TRUST.md`](plugins/flow-state/TRUST.md).
 - **Never to wait on a human**: only the skill that started it may stop for you.
 - **Proof levels**: each claim in a report says how far it was proven, from Said to Reproduced.
 - **Code comments**: names, types and structure explain the code. A comment is only for an external constraint.
@@ -280,16 +281,14 @@ Then restart Claude Code. To get updates automatically, turn on auto-update for 
 
 ## Data and permissions
 
-flow-state collects no data and sends nothing to any service of its own. It has no MCP servers and fetches nothing from the internet itself.
+flow-state collects no data and sends nothing to a service of its own. It works in your repo and on GitHub, as the signed-in user, through `gh`.
 
-- **GitHub:** the skills read and write issues, sub-issues, pull requests, comments, check runs, rulesets and repo settings through `gh api` (REST), as the signed-in user. They act only on the repo you work in.
-- **git:** the skills make branches, worktrees, commits and pushes. They push with `--force-with-lease` only to slice branches, never to the default branch. They never merge.
-- **Your repo's commands:** the skills run the install, lint, typecheck and test commands that your repo defines. These can download packages from the hosts your repo uses.
-- **Bundled scripts:** small bash scripts in `plugins/flow-state/skills/*/scripts/`. You can read every line. They make no network calls of their own.
-- **Claude Code settings in your repo:** `setting-up-repo` writes `.claude/settings.json` in the target repo, but only after you approve it. It copies the hook scripts to `.claude/hooks/`, and the commit message check to `scripts/check-commit-msg.sh`. It adds:
-  - a `SessionStart` hook that runs only the install and hook activation commands you agreed, in cloud sessions only (`CLAUDE_CODE_REMOTE=true`). These commands can download from your package hosts;
-  - a `PreToolUse` hook that blocks dangerous git commands: a force push to or deletion of the default branch, `git reset --hard` and `git clean -f`.
-- **GitHub settings:** `setting-up-repo` adds a branch ruleset and sets the default workflow token to read-only, each only when you say yes to it. For a new repo, it creates the GitHub repo only after you confirm the owner, name and visibility.
+- **It runs without a stop** after you approve the slices: it commits, pushes and opens pull requests. It never merges.
+- **It force-pushes** with a lease, only to slice branches and to pull requests in the same stack as the one you name.
+- **It trusts only people with write access** to change what it builds. It never builds, runs or pushes to a pull request from a fork.
+- **It changes repo settings and adds hooks** only after you approve each one.
+
+The [plugin README](plugins/flow-state/README.md#data-and-permissions) has the full list. See also [Privacy](PRIVACY.md).
 
 ## Feedback
 
@@ -297,7 +296,7 @@ Found a bug, or have an idea? [Open a GitHub issue](https://github.com/kianacox/
 
 ## Credits
 
-- `pr`: I took the Summary section's visuals and guidance from [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md) skill in [humanlayer/skills](https://github.com/humanlayer/skills) (MIT). See `plugins/flow-state/skills/pr/CREDITS.md`.
+- `pr`: I took the Summary section's visuals and guidance from [Dex Horthy](https://github.com/dexhorthy)'s [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md) skill in [humanlayer/skills](https://github.com/humanlayer/skills) (MIT). I adapted other parts from Matt Pocock's `pr` skill. See `plugins/flow-state/skills/pr/CREDITS.md`.
 - `WORKER.md` and `implement-spec`'s comment sweep: I adapted the worker rules, the proof levels and the comment rules from [Lauren Tan](https://github.com/poteto)'s [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT): `poteto-mode`, `blast-radius`, `no-comments` and the `comment-sicko` agent.
 - I adapted the other skills from [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT).
 

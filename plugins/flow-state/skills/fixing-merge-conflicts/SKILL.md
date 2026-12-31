@@ -66,7 +66,6 @@ Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merg
 ## 3. Rebase
 
 ```sh
-git config rerere.enabled true
 git rebase origin/<base ref>
 ```
 

@@ -56,7 +56,7 @@ Before you ask topic 9, check that rulesets are available ([`references/guardrai
 | 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests). New repos, and existing repos with no hook tool: how lefthook is installed, and the command that activates it ([`references/hooks.md`](references/hooks.md#hook-tool)) | 7, 11 |
 | 7 | Coding-standards judgement calls: naming, errors, module boundaries, comments | 2 |
 | 8 | What agents must never do in this repo | 1 |
-| 9 | Guardrails, branch protection and the workflow token. Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
+| 9 | Guardrails, branch protection and the workflow token. Tell the user [what the hook cannot stop](references/guardrails.md). Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
 
 - **New path:** all topics.
 - **Existing path:** only the topics the gaps open.
@@ -100,7 +100,7 @@ Run each check and fix what fails before you go on:
 3. The hooks and CI agree, by the rule in [`references/hooks.md`](references/hooks.md#hooks-and-ci): pre-commit runs the same tools as CI on the staged files; pre-push and CI run the root commands; commit-msg runs the message check.
 4. `bash -n` passes on every script under `.claude/hooks/` and on `scripts/check-commit-msg.sh` when present.
 5. `.claude/settings.json` parses as JSON (`jq . .claude/settings.json`, or another JSON parser on the machine).
-6. The guardrails test passes: `bash ${CLAUDE_SKILL_DIR}/scripts/test-guardrails.sh .claude/hooks/block-dangerous-git.sh`.
+6. The guardrails test passes: `bash "${CLAUDE_SKILL_DIR}/scripts/test-guardrails.sh" .claude/hooks/block-dangerous-git.sh`.
 7. The cloud setup runs, as in [`references/hooks.md`](references/hooks.md#cloud-setup).
 8. `git ls-files` lists the lockfile, when the package manager writes one.
 
@@ -121,7 +121,7 @@ When `git remote get-url origin` already gives a GitHub repo, skip steps 1 and 2
 
 ### Existing path
 
-1. Open the PR with `flow-state:pr`, on its **Open it** path.
+1. Open the PR with the repo's own skill or command, when it has one. Otherwise use `flow-state:pr`, on its **Open it** path.
 2. Wait for the CI check to report on the PR head. Poll `gh api repos/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status] | @tsv'` in a short sleep loop. Use the CI job's name in the ruleset.
 3. Apply each setting the user approved, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). Set the workflow token only when checklist item 14 is a gap and the user approved it.
 
