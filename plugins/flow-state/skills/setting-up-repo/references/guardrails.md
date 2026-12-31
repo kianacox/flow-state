@@ -1,5 +1,7 @@
 # Guardrails
 
+The "GitHub settings" rule in `SKILL.md`, step 3, says when to ask about each setting below and when to apply it.
+
 Two layers. The Claude Code hook catches common dangerous commands before an agent runs them by accident. The GitHub ruleset stops everyone on the server.
 
 **The hook is not a security boundary.** It reads the text of a command, so it cannot see through a git alias, a shell variable, `xargs`, a script file or a direct `gh api` call. The ruleset is the real limit. Tell the user this in interview topic 9, and more so when the plan has no rulesets.
@@ -57,7 +59,7 @@ It pipes hook JSON for blocked and allowed commands, and prints one line per cas
 
 ## Branch protection
 
-Offer the ruleset in interview topic 9. Show the JSON. Apply it only after the user says yes to it.
+Show the user the JSON in interview topic 9.
 
 ### Plan limits
 
@@ -117,7 +119,7 @@ Classic branch protection may also exist (`gh api repos/<repo>/branches/<default
 
 ## Workflow token
 
-Offer it in interview topic 9 only when checklist item 14 is a gap. Apply it only when item 14 is a gap and the user said yes to it. Set the default `GITHUB_TOKEN` permission to read:
+This is checklist item 14. Set the default `GITHUB_TOKEN` permission to read:
 
 ```sh
 gh api -X PUT repos/<repo>/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false
@@ -138,12 +140,10 @@ gh api repos/<repo> --jq '{admin: .permissions.admin, delete_branch_on_merge}'
 | Result | Checklist item 15 |
 |---|---|
 | `delete_branch_on_merge` is `true` | `ok` |
-| `admin` is `true`, `delete_branch_on_merge` is `false` | `missing`. This is a gap: offer it |
-| Anything else, or the call fails | `unknown`. Not a gap: do not offer it. Report the value GitHub gave, or "not visible", and the manual step below. Continue |
+| `admin` is `true`, `delete_branch_on_merge` is `false` | `missing`. This is a gap |
+| Anything else, or the call fails | `unknown`. Not a gap. Report the value GitHub gave, or "not visible", and the manual step below. Continue |
 
-On the new path, the GitHub repo may not exist yet. Offer the setting in topic 9, and read it after the repo is created.
-
-Offer it in interview topic 9. Tell the user that it applies to every PR in the repo, also those flow-state did not make. Apply it only when item 15 is a gap and the user said yes to it. After a no, or no answer, change nothing, and report the item as declined.
+In interview topic 9, tell the user that the setting applies to every PR in the repo, also those flow-state did not make. After a no, change nothing, and report the item as declined. After a yes:
 
 ```sh
 gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true --jq .delete_branch_on_merge
@@ -151,6 +151,6 @@ gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true --jq .delete_branch_
 
 Confirm with a new read: `gh api repos/<repo> --jq .delete_branch_on_merge` gives `true`.
 
-When the change fails, the setting stays as it was. This does not stop the run: report the setting, the reason in the message and the manual step, and go on with the next step. A 403 or 404 from GitHub means that you have no admin rights. In a Claude Code cloud session, the proxy can refuse the change also for an admin ("Repository settings writes are not permitted through this proxy"). Do not look for a way round it.
+When the change fails, the setting stays as it was. This does not stop the run: report the setting, the message quoted in full and the manual step, and go on with the next step. The read showed admin rights, so a 403 or 404 does not mean that the user has none: the token may not be allowed to change repo settings. A Claude Code cloud session refuses the change with "Repository settings writes are not permitted through this proxy". Do not look for a way round it.
 
 **Manual step**, for a repo admin: Settings > General > Pull Requests > "Automatically delete head branches".
