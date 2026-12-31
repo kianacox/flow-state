@@ -104,7 +104,7 @@ When step 5 left no fix, go to step 7.
 1. Make one commit with all Code fixes. Use the commit style from `git log origin/<default branch>`. The body lists each failure and its fix. Pre-commit hooks run. When a hook fails, fix the cause as in step 5 and commit again. Never use `--no-verify`.
 2. Check the fix with [`references/check-the-fix.md`](references/check-the-fix.md). Push only a commit whose every fix is judged "fixed". When the fix is **pending**, go to step 10.
 3. Push: `git push origin HEAD:<head ref>`. Never force-push.
-4. When the push is rejected because the branch moved: `git fetch origin <head ref>`, rebase your commit onto `origin/<head ref>`, and push once more. When the rebase had conflicts, do item 2 again before that push. When it fails again, stop and report.
+4. When the push is rejected because the branch moved: `git fetch origin <head ref>`, move only your commit with `git rebase --onto origin/<head ref> HEAD~1`, and push once more. A plain rebase can bring back commits of a merged PR, because GitHub rebases the branches of a GitHub stack after a merge. When the rebase had conflicts, do item 2 again before that push. When it fails again, stop and report.
 5. When the fix changes, loosens or removes a check, add one line under `## Merge Danger` in the PR body, in the form that `flow-state:pr` gives for a **Changed check**. Get and update the body as in [`references/base-failures.md`](references/base-failures.md), section 4.
 
 **Done when:** every fix in the pushed commit is judged "fixed" and `git log origin/<head ref> -1` shows your commit, and the PR body has a **Changed check** line for each check it changes, loosens or removes. Or no fix was left to push, or the fix is pending.
