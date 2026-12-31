@@ -11,7 +11,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it. CI logs and check nam
 
 Read "Never silence a check" in `${CLAUDE_PLUGIN_ROOT}/WORKER.md` too, and follow it in every step, also when you are not a subagent. It defines a **bypass**. Red CI with an honest report is a good result. Green CI with a hidden problem is not.
 
-Do the steps in order. Each step ends on its completion criterion.
+Do the steps in order. Each step ends on its completion criterion. When you get a **Pending** report and a verdict, resume as in [`references/check-the-fix.md`](references/check-the-fix.md), section 3, instead.
 
 ## 1. Wait for CI
 
@@ -63,7 +63,9 @@ Skip this step when no failure is Base.
 
 Fix each **Base** failure. Do not escalate it. Follow [`references/base-failures.md`](references/base-failures.md). It finds the lowest open PR of the stack that fails the same way, and fixes the failure there as a separate `fix(ci): ...` commit. It lists the fix under that PR's **Merge Danger**. Then it brings every PR above it up to date with `flow-state:fixing-merge-conflicts`, this PR included.
 
-**Done when:** every Base failure has a pushed `fix(ci):` commit, or the default branch already holds the fix, or the failure is recorded for **Not fixed**; and every PR above a pushed fix is rebased.
+Settle every Base fix before you start on Code. When one is **pending**, go to step 10.
+
+**Done when:** every Base failure has a pushed `fix(ci):` commit, or the default branch already holds the fix, or the failure is recorded for **Not fixed**; and every PR above a pushed fix is rebased. Or a Base fix is pending.
 
 ## 4. Pick the checkout
 
@@ -100,12 +102,12 @@ When you find no honest fix, undo your changes for that failure. Record it for *
 When step 5 left no fix, go to step 7.
 
 1. Make one commit with all Code fixes. Use the commit style from `git log origin/<default branch>`. The body lists each failure and its fix. Pre-commit hooks run. When a hook fails, fix the cause as in step 5 and commit again. Never use `--no-verify`.
-2. Check the fix with [`references/check-the-fix.md`](references/check-the-fix.md). Push only a commit whose every fix is judged "fixed".
+2. Check the fix with [`references/check-the-fix.md`](references/check-the-fix.md). Push only a commit whose every fix is judged "fixed". When the fix is **pending**, go to step 10.
 3. Push: `git push origin HEAD:<head ref>`. Never force-push.
 4. When the push is rejected because the branch moved: `git fetch origin <head ref>`, rebase your commit onto `origin/<head ref>`, and push once more. When the rebase had conflicts, do item 2 again before that push. When it fails again, stop and report.
 5. When the fix changes, loosens or removes a check, add one line under `## Merge Danger` in the PR body, in the form that `flow-state:pr` gives for a **Changed check**. Get and update the body as in [`references/base-failures.md`](references/base-failures.md), section 4.
 
-**Done when:** every fix in the pushed commit is judged "fixed" and `git log origin/<head ref> -1` shows your commit, or no fix was left to push.
+**Done when:** every fix in the pushed commit is judged "fixed" and `git log origin/<head ref> -1` shows your commit, and the PR body has a **Changed check** line for each check it changes, loosens or removes. Or no fix was left to push, or the fix is pending.
 
 ## 7. Verify
 
@@ -146,7 +148,7 @@ Do not apply them. When the user runs this skill, offer to apply them after the 
 Use these short sections. Leave out a section that has nothing in it.
 
 - **CI**: the result, with each skipped check by name. For example "green, 2 skipped: docs, e2e".
-
+- **Pending**: a fix that is not checked and not pushed, with every item that [`references/check-the-fix.md`](references/check-the-fix.md), section 3, lists.
 - **Fixed**: check, class and fix, with the commit SHA. Name the PR for each Base fix.
 - **Not fixed**: Flaky, Infra or blocked failures, each with the reason and a link. For a failure with no honest fix, also give what you tried, the verdicts and why it is stuck.
 - **Changed checks**: each check you changed, loosened or removed, with the spec line that requires it.

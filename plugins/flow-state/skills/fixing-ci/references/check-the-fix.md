@@ -14,7 +14,7 @@ Start a new subagent in the foreground. Use a new one for each check. Its prompt
 
 Give it no other text: not your reasoning, your commit message or your view of the fix.
 
-When you have no tool that starts a subagent, do not push. Keep the commit and the checkout. Report the fix as "not checked, not pushed" to your caller, with this file's path and the items above, so that the caller can start the checker.
+When you have no tool that starts a subagent, the fix is **pending**: go to section 3.
 
 ## 2. Act on the verdict
 
@@ -24,4 +24,23 @@ When you have no tool that starts a subagent, do not push. Keep the commit and t
 
 A verdict is final. Do not argue with the checker or ask another one about the same diff.
 
-**Done when:** the commit holds only fixes judged "fixed", or no commit is left.
+**Done when:** the commit holds only fixes judged "fixed", or no commit is left, or the fix is pending.
+
+## 3. Pending: no checker yet
+
+A **pending** fix is committed, but not checked and not pushed. The run is not finished.
+
+**Stop.** Keep the commit and the checkout as they are. Start no other fix. Go to the report, and write under **Pending**:
+
+- the path of this file, the PR, the checkout path and the commit SHA;
+- the checker's prompt from section 1, complete and ready to send;
+- the class, Base or Code. For Base, also the fix PR;
+- each verdict so far, with its reason and what you tried, and how many times step 7 has repeated the fix steps;
+- every other failure, with its class and whether it is fixed, **Not fixed** or still to do.
+
+**The caller** starts a new checker with exactly that prompt. Then it gives the verdict and the whole **Pending** report to an agent that resumes. With no caller, ask the user to give the report to a session that can start subagents.
+
+**To resume**, work in the kept checkout. Do not start again from step 1. Do section 2 with the verdict, and count the earlier verdicts. When section 2 needs a new checker and you cannot start one, the fix is pending again. Otherwise go on to the end of `fixing-ci`:
+
+- **Code**: from step 6, item 3.
+- **Base**: from [`base-failures.md`](base-failures.md), section 3, item 5. Then step 4 for the Code failures.

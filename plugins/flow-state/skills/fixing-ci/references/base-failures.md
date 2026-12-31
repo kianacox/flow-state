@@ -44,10 +44,10 @@ When the check fails on the bottom PR, check the default branch tip too (`commit
 
 2. Run the CI command and see it fail the same way. Fix the cause as in `fixing-ci` step 5. Run the command again until it passes.
 3. Commit the fix on its own: `fix(ci): <what you fixed>`. The body names the check and the cause, and says it came from the base. Never use `--no-verify`.
-4. Check the fix with [`check-the-fix.md`](check-the-fix.md), with `origin/<fix head ref>` as the start of the diff. When it leaves no fix to push, remove the worktree, skip sections 4 and 5, and go back to `fixing-ci`.
-5. Push: `git push origin HEAD:<fix head ref>`. Never force-push. When the push is rejected, fetch, rebase onto `origin/<fix head ref>`, and push once more. When the rebase had conflicts, do item 4 again before that push.
+4. Check the fix with [`check-the-fix.md`](check-the-fix.md), with `origin/<fix head ref>` as the start of the diff. When the fix is **pending**, stop here and keep the worktree. When no commit is left, remove the worktree, skip sections 4 and 5, and go back to `fixing-ci`.
+5. Push as in `fixing-ci` step 6, items 3 and 4, with `<fix head ref>` as the head ref.
 
-**Done when:** the fix is judged "fixed" and `git log origin/<fix head ref> -1` shows the `fix(ci):` commit, or the failure is recorded for **Not fixed**.
+**Done when:** the fix is judged "fixed" and `git log origin/<fix head ref> -1` shows the `fix(ci):` commit, or the failure is recorded for **Not fixed**, or the fix is pending.
 
 ## 4. List it under Merge Danger
 
@@ -63,7 +63,7 @@ Reviewers of the fix PR must see a change that is not part of its slice.
    When the body has no `## Merge Danger` section, add the section with this line. When the fix changes, loosens or removes a check, add the **Changed check** line of `flow-state:pr` too.
 3. Update the body: `gh api -X PATCH repos/<repo>/pulls/<fix pr> -F body=@<file>`.
 
-**Done when:** the fix PR's body shows the line.
+**Done when:** the fix PR's body shows the line, and a **Changed check** line for each check the fix changes, loosens or removes.
 
 ## 5. Bring the PRs above it up to date
 

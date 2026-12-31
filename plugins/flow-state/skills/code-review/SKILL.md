@@ -121,7 +121,8 @@ Reviewers report findings the code does not support. Before the user sees a find
 
 - `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.` as the first line, with the path written out in full.
 - Both diff commands, and every finding from both reports with its axis, `file:line` and proof level.
-- The brief: "Check each finding against the code in the diff. Read the cited lines and trace what the finding claims. Return each finding as confirmed, with its new proof level and the evidence, or dropped, with one line on what the code shows instead. Confirm only what the code shows. Under 400 words."
+- The spec and slice text as the script printed them, or "no spec".
+- The brief: "Check each finding against the code in the diff. Read the cited lines and trace what the finding claims. When a finding depends on a spec or slice line, read that line too. A changed check is a bypass unless a line requires that change. Return each finding as confirmed, with its new proof level and the evidence, or dropped, with one line on what the code shows instead. Confirm only what the code shows. Under 400 words."
 
 Done when every finding is confirmed or dropped. Keep the confirmed findings, with their proof levels, and count the dropped ones per axis.
 

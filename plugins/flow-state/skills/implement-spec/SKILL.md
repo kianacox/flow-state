@@ -84,12 +84,16 @@ Run this pipeline for each slice:
 
 **Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It calls the Skill tool with `flow-state:fixing-merge-conflicts` in its **No PR yet** mode, which resolves the conflicts and verifies but pushes nothing.
 
-**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Write the title to a file too. Then, in the slice worktree:
+**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Write the title to a file too.
+
+When it reports a changed check that no spec line requires, do not push. An **implementer subagent** in the slice worktree undoes that change, fixes the cause or leaves the check red, and commits. Then write the body again, until it reports none.
+
+Then, in the slice worktree:
 
 1. `git push -u origin <slice branch>`
 2. `gh api repos/{owner}/{repo}/pulls -F title=@<title file> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
 
-**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type, the skipped checks and the existing bypasses it found. When it reports a fix as "not checked, not pushed", it could not start a checker: start the checker yourself with the prompt it gives back, and send the verdict to an implementer subagent that continues `fixing-ci` from there. CI never blocks the frontier: slices that depend on this one start without waiting.
+**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type, the skipped checks and the existing bypasses it found. When its report has a **Pending** fix, it could not start a checker. Do the caller's part of `${CLAUDE_PLUGIN_ROOT}/skills/fixing-ci/references/check-the-fix.md`, section 3: start the checker, then an implementer subagent that resumes. Repeat until no fix is pending; only then has **Fix its CI** finished. CI never blocks the frontier: slices that depend on this one start without waiting.
 
 **Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI**. A base fix needs no cascade from you: `fixing-ci` cascades it itself.
 
