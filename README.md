@@ -114,8 +114,8 @@ flowchart TD
 4. **`implement-spec`** runs to the end with no stops. It builds every slice that is ready at the same time, each in its own git worktree. For each slice:
    1. An implementer builds it test-first with `tdd`, and commits.
    2. A comment sweep removes code comments in a `chore: remove code comments` commit.
-   3. A new subagent reviews it with `code-review`. A fact-checker confirms or drops each finding.
-   4. One implementer fixes what the review found.
+   3. A new subagent reviews it with `code-review`. A fact-checker confirms or drops each finding, and finds the ones that clash.
+   4. One implementer fixes what the review found. [Rules settle the clashes](#when-the-standards-the-spec-and-the-code-disagree).
    5. `pr` writes the body. The skill pushes the branch and opens the PR.
    6. A background subagent runs `fixing-ci` until the checks are green, or until only failures with no honest fix are left.
 5. **Stacked PRs.** Each slice PR targets the branch of the slice it depends on. A slice with no dependency targets the default branch. When a lower branch changes, `fixing-merge-conflicts` rebases every PR above it.
@@ -129,6 +129,24 @@ flow-state never merges. Then you:
 3. After a merge, run `/flow-state:fixing-merge-conflicts` on a PR that shows conflicts.
 
 Later CI failures go to Claude Code's built-in **Auto-fix** feature. Auto-fix needs the [Claude GitHub App](https://github.com/apps/claude) on the repo.
+
+### When the standards, the spec and the code disagree
+
+The run does not stop to ask you. Rules decide, and you see each decision before you merge.
+
+**A review finding can clash with the other axis.** For example, a standard says "every list endpoint is paginated" and the spec says "export all rows in one response". `code-review` keeps the Standards and Spec sections separate, and shows the clash under `## Conflicts` with the rule that settles it:
+
+1. The agent meets both, when it can.
+2. A standard that protects security or prevents data loss wins over the spec.
+3. In every other case, the spec wins.
+
+The PR lists the standard or the spec line that lost under Merge Danger.
+
+**The code does not match the spec.** The code changes. Agents never edit the spec to fit the code. Only a person changes the spec.
+
+**The spec cannot be built.** The agent builds the closest safe version, and the run continues. The gap is in the PR, under Merge Danger.
+
+`implement-spec` repeats each gap and each unmet line in its final report. Then you can change the spec, change the standard, or keep the result.
 
 ## No silenced checks
 
@@ -213,7 +231,7 @@ Claude starts these skills when they fit the task. To start one yourself, type `
 |---|---|---|
 | `implement-spec` | Builds each slice as its own PR in parallel worktrees, stacks the PRs by base branch, and fixes each PR's CI. Never merges | A spec with slice sub-issues from `to-slices` |
 | `tdd` | Red → green loop at the agreed seams | |
-| `code-review` | Reviews the diff on two axes: the repo's coding standards, and the slice and spec issues. It always looks for [bypasses](#no-silenced-checks). A fact-checker confirms or drops each finding | A spec, for the Spec axis. Without one, only the Standards axis runs |
+| `code-review` | Reviews the diff on two axes: the repo's coding standards, and the slice and spec issues. It always looks for [bypasses](#no-silenced-checks). A fact-checker confirms or drops each finding. Findings that clash are shown with the rule that settles them | A spec, for the Spec axis. Without one, only the Standards axis runs |
 
 ### Ship
 
@@ -259,6 +277,7 @@ Read <plugin root>/WORKER.md before anything else.
 - **How to call GitHub**: `gh api` REST only.
 - **What to trust**: only people with write access can change the work. The rules are in [`TRUST.md`](plugins/flow-state/TRUST.md).
 - **Never to silence a check**: fix the cause, or leave the check red and report it. See [No silenced checks](#no-silenced-checks).
+- **What to do when the standards, the spec and the code disagree**: change the code, never the spec. Settle each clash by the rules, and report what was not met.
 - **Never to wait on a human**: only the skill that started it may stop for you.
 - **Proof levels**: each claim in a report says how far it was proven, from Said to Reproduced.
 - **Code comments**: names, types and structure explain the code. A comment is only for an external constraint.
