@@ -35,7 +35,8 @@ fetch_check_runs() {
     .check_runs[]
     | [
         (if .status != "completed" then "pending"
-         elif (.conclusion == "success" or .conclusion == "neutral" or .conclusion == "skipped") then "passed"
+         elif .conclusion == "skipped" then "skipped"
+         elif (.conclusion == "success" or .conclusion == "neutral") then "passed"
          else "failed" end),
         .name,
         (.html_url // "")
@@ -57,16 +58,14 @@ fetch_commit_statuses() {
 }
 
 passed_count=0
-failed_count=0
-pending_count=0
+skipped_lines=()
 failed_lines=()
 pending_lines=()
 
 tally_checks() {
   local check_lines=$1
   passed_count=0
-  failed_count=0
-  pending_count=0
+  skipped_lines=()
   failed_lines=()
   pending_lines=()
 
@@ -76,14 +75,9 @@ tally_checks() {
     url=${url%$'\r'}
     case $state in
       passed) passed_count=$((passed_count + 1)) ;;
-      failed)
-        failed_count=$((failed_count + 1))
-        failed_lines+=("FAILED	$name	$url")
-        ;;
-      *)
-        pending_count=$((pending_count + 1))
-        pending_lines+=("PENDING	$name	$url")
-        ;;
+      skipped) skipped_lines+=("SKIPPED	$name	$url") ;;
+      failed) failed_lines+=("FAILED	$name	$url") ;;
+      *) pending_lines+=("PENDING	$name	$url") ;;
     esac
   done <<< "$check_lines"
 }
@@ -91,9 +85,9 @@ tally_checks() {
 print_summary() {
   local result=$1
   echo "commit: $sha"
-  echo "passed: $passed_count  failed: $failed_count  pending: $pending_count"
+  echo "passed: $passed_count  skipped: ${#skipped_lines[@]}  failed: ${#failed_lines[@]}  pending: ${#pending_lines[@]}"
   local line
-  for line in ${failed_lines[@]+"${failed_lines[@]}"} ${pending_lines[@]+"${pending_lines[@]}"}; do
+  for line in ${failed_lines[@]+"${failed_lines[@]}"} ${pending_lines[@]+"${pending_lines[@]}"} ${skipped_lines[@]+"${skipped_lines[@]}"}; do
     echo "$line"
   done
   echo "result: $result"
@@ -108,15 +102,15 @@ while true; do
   if check_runs=$(fetch_check_runs) && commit_statuses=$(fetch_commit_statuses); then
     current_checks=$(printf '%s\n%s\n' "$check_runs" "$commit_statuses" | sort)
     tally_checks "$current_checks"
-    total_count=$((passed_count + failed_count + pending_count))
+    total_count=$((passed_count + ${#skipped_lines[@]} + ${#failed_lines[@]} + ${#pending_lines[@]}))
 
     if [[ $total_count -eq 0 && $elapsed -ge $NO_CHECKS_GRACE_SECONDS ]]; then
       print_summary "no-checks"
       exit "$EXIT_NO_CHECKS"
     fi
 
-    if [[ $total_count -gt 0 && $pending_count -eq 0 && $elapsed -ge $MINIMUM_WAIT_SECONDS && $current_checks == "$previous_checks" ]]; then
-      if [[ $failed_count -gt 0 ]]; then
+    if [[ $total_count -gt 0 && ${#pending_lines[@]} -eq 0 && $elapsed -ge $MINIMUM_WAIT_SECONDS && $current_checks == "$previous_checks" ]]; then
+      if [[ ${#failed_lines[@]} -gt 0 ]]; then
         print_summary "failed"
         exit "$EXIT_FAILED"
       fi

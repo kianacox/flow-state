@@ -36,7 +36,7 @@ The **Open it** path of `pr`: from a branch with commits to an open PR with the 
 
 ## 4. Write the body
 
-Write it with `SKILL.md` to a file in your scratchpad. With an open PR, read its current body (`gh api repos/<repo>/pulls/<number> --jq .body`) and keep its local-tests line and its `**Base CI fix:**` lines, as `SKILL.md` says.
+Write it with `SKILL.md` to a file in your scratchpad. With an open PR, read its current body (`gh api repos/<repo>/pulls/<number> --jq .body`) and keep its local-tests line and its `**Base CI fix:**` and `**Changed check:**` lines, as `SKILL.md` says.
 
 Write a title too: a conventional commit (`feat: filter the item list by tag`), drawn from the commits and the slice title. Put it in its own file.
 

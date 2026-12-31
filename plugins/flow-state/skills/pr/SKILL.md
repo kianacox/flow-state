@@ -214,7 +214,15 @@ Describe whether it's a one-way or two-way door. You can walk back through two-w
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
 
-`flow-state:fixing-ci` adds a `**Base CI fix:**` line here when it fixes a failure from the base in this PR. When you change the body of an open PR, keep every such line.
+List each check that this PR changes, loosens or removes: a test, a CI job, a lint or type rule, a threshold. Compare the diff with the spec and slice, and quote the line that requires the change. A new or stricter check needs no line.
+
+```markdown
+**Changed check:** `<file>`: <what changed>. Required by #<issue>: "<quoted line>"
+```
+
+When no line requires it, write `No spec line requires this.` in place of the quote, and tell the caller or the user: it can be a bypass, as `${CLAUDE_PLUGIN_ROOT}/WORKER.md` defines it.
+
+`flow-state:fixing-ci` adds a `**Base CI fix:**` line here when it fixes a failure from the base in this PR, and a `**Changed check:**` line when its fix changes a check. When you change the body of an open PR, keep every such line.
 
 ### QA plan
 

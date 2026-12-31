@@ -44,6 +44,7 @@ check() {
 }
 passed() { check "$1" completed '"success"'; }
 failed() { check "$1" completed '"failure"'; }
+skipped() { check "$1" completed '"skipped"'; }
 running() { check "$1" in_progress null; }
 
 checks_at() {
@@ -73,6 +74,7 @@ run_scenario() {
 
 all_pass() { checks_at 0 "$(passed lint)" "$(passed "unit tests")"; }
 one_fails() { checks_at 0 "$(passed lint)" "$(failed "unit tests")"; }
+one_is_skipped() { checks_at 0 "$(passed lint)" "$(skipped "docs site")"; }
 nothing_reports() { checks_at 0; }
 one_never_ends() { checks_at 0 "$(running build)"; }
 one_registers_late() {
@@ -90,6 +92,7 @@ github_is_down() { rm "$SCENARIO/status.0"; }
 {
   run_scenario "every check passed" 0 "result: green" all_pass &
   run_scenario "a failed check is listed" 1 $'FAILED\tunit tests\thttps://ci.test/run' one_fails &
+  run_scenario "a skipped check is listed by name" 0 $'SKIPPED\tdocs site\thttps://ci.test/run\nresult: green' one_is_skipped &
   run_scenario "no checks is not green" 4 "result: no-checks" nothing_reports &
   run_scenario "a check that never ends is a timeout" 2 $'PENDING\tbuild' one_never_ends &
   run_scenario "a check that registers late still counts" 1 "result: failed" one_registers_late &

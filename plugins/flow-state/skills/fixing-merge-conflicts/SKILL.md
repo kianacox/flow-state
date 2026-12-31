@@ -9,7 +9,7 @@ Input: a PR number or URL, and an optional `update`. With no PR, use the PR for 
 
 **No PR yet** mode: `flow-state:implement-spec` gives a branch, its base and a worktree, before the branch has a PR. Work in that worktree. Read the intent as in step 1.8, from the branch name. Do step 3 with `origin/<base>` when the base is pushed, else the local base branch. Then do step 4. Push nothing, post no comment, and cascade nothing. Report the resolution table and the reason for each semantic choice to the caller.
 
-Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it.
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it. Read "Never silence a check" in `${CLAUDE_PLUGIN_ROOT}/WORKER.md` too, and follow it, also when you are not a subagent.
 
 Use the GitHub REST API through `gh api` only. Do not use `gh pr`, `gh repo`, `gh stack` or GraphQL: cloud sessions reject them.
 

@@ -39,6 +39,8 @@ After you approve the slices, `implement-spec` runs to the end with no more ques
 
 `fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs` also commit and push without a question. `fixing-bugs` opens a pull request.
 
+The skills are told never to make a check pass while its problem is still there. Before `fixing-ci` pushes a fix, a fresh agent judges whether the problem is fixed or hidden. A fix judged hidden is not pushed: CI stays red, and the report says why. Skipped checks and bypasses that were already in your workflows are reported, not changed.
+
 ### git
 
 - The skills push to the branch you work on, to slice branches, and to pull requests in the same stack.
