@@ -56,10 +56,16 @@ Before you ask topic 9, check that rulesets are available ([`references/guardrai
 | 6 | Hook stages (default: pre-commit = format + lint staged files; commit-msg = Conventional Commits; pre-push = typecheck + tests). New repos, and existing repos with no hook tool: how lefthook is installed, and the command that activates it ([`references/hooks.md`](references/hooks.md#hook-tool)) | 7, 11 |
 | 7 | Coding-standards judgement calls: naming, errors, module boundaries, comments | 2 |
 | 8 | What agents must never do in this repo | 1 |
-| 9 | Guardrails, branch protection and the workflow token. Tell the user [what the hook cannot stop](references/guardrails.md). Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection) and the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) | 12–14 |
+| 9 | Guardrails, branch protection, the workflow token and head branch deletion. Tell the user [what the hook cannot stop](references/guardrails.md). Show the ruleset JSON from [`references/guardrails.md`](references/guardrails.md#branch-protection), the token setting from [`references/guardrails.md`](references/guardrails.md#workflow-token) and the head branch setting from [`references/guardrails.md`](references/guardrails.md#head-branch-deletion) | 12–15 |
 
 - **New path:** all topics.
 - **Existing path:** only the topics the gaps open.
+
+**GitHub settings.** Topic 9 covers three: the ruleset (item 13), the workflow token (item 14) and the head branch setting (item 15).
+
+- On the new path, ask about all three. On the existing path, ask only about a setting whose item is a gap. On both paths, leave out the ruleset when rulesets are not available.
+- Ask for a yes or no on each one, with its own question.
+- Apply a setting only when the user said yes to it and its item is a gap. On the new path, run the item's probe after the repo is created to see if it is a gap.
 
 Recommended answers for topics 1–4:
 
@@ -69,7 +75,7 @@ Recommended answers for topics 1–4:
 
 Do not ask about a glossary or ADRs. `flow-state:domain-modeling` creates them later.
 
-**Done when:** the user has confirmed the grilling summary. The ruleset and the workflow token setting are each approved only when the user said yes to it in topic 9.
+**Done when:** the user has confirmed the grilling summary. Each GitHub setting you asked about has a yes or a no.
 
 ## 4. Build
 
@@ -83,6 +89,8 @@ Do not ask about a glossary or ADRs. `flow-state:domain-modeling` creates them l
 6. Write the cloud setup ([`references/hooks.md`](references/hooks.md#cloud-setup)) and the git guardrails hook ([`references/guardrails.md`](references/guardrails.md)) into one `.claude/settings.json`.
 
 ### Existing path
+
+When every gap is item 14 or item 15, there is nothing to commit. Skip the rest of this step and all of step 5, and go to step 3 of the existing path in [Publish](#6-publish).
 
 1. Start from the fresh default branch: `git fetch origin <default branch>`, then `git switch --no-track -c chore/agent-setup origin/<default branch>`.
 2. When `CONTEXT.md` exists, rename it to `GLOSSARY.md` with `git mv` ([`references/guidance.md`](references/guidance.md#legacy-contextmd)).
@@ -117,15 +125,15 @@ When `git remote get-url origin` already gives a GitHub repo, skip steps 1 and 2
    - For the user: `gh api user/repos -f name=<name> -F private=true --jq .clone_url`
    - For an org: `gh api orgs/<org>/repos -f name=<name> -F private=true --jq .clone_url`
 3. `git remote add origin <clone url>`, `git push -u origin <branch from build step 1>`, then `git remote set-head origin --auto` so the guardrails hook finds the default branch. The push runs the pre-push hook.
-4. Apply each setting the user approved in topic 9, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). Set the workflow token only when checklist item 14 is a gap and the user approved it. The first push must come before the ruleset.
+4. Apply the GitHub settings by the rule in [Interview](#3-interview), in this order: the workflow token, the head branch setting, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). The first push must come before the ruleset.
 
 ### Existing path
 
 1. Open the PR with the repo's own skill or command, when it has one. Otherwise use `flow-state:pr`, on its **Open it** path.
 2. Wait for the CI check to report on the PR head. Poll `gh api repos/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | [.name, .status] | @tsv'` in a short sleep loop. Use the CI job's name in the ruleset.
-3. Apply each setting the user approved, and nothing else: the workflow token, then the ruleset ([`references/guardrails.md`](references/guardrails.md)). Set the workflow token only when checklist item 14 is a gap and the user approved it.
+3. Apply the GitHub settings by the rule in [Interview](#3-interview), in this order: the workflow token, the head branch setting, then the ruleset ([`references/guardrails.md`](references/guardrails.md)).
 
-**Done when:** the repo or PR URL is printed, and each approved GitHub setting is confirmed by its read-back call.
+**Done when:** the repo or PR URL is printed, and each approved GitHub setting is confirmed by its read-back call, or reported with the reason it was refused.
 
 ## 7. Report
 

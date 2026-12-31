@@ -41,6 +41,7 @@ Write `ok` rows too, with `-` as the fix, so the user sees the full list.
 | 12 | Git guardrails | `.claude/settings.json` has a PreToolUse hook with the matcher `Bash\|PowerShell` that runs `.claude/hooks/block-dangerous-git.sh`, and the bundled test passes. See [guardrails.md](guardrails.md) | Run `scripts/test-guardrails.sh` from this skill against the repo's copy |
 | 13 | Branch protection | A ruleset on the default branch: block deletion, block force push, require a PR with 0 approvals, require the CI check. No bypass. When the plan has no rulesets for this repo, the item is report-only; say so in the fix column | [guardrails.md](guardrails.md#branch-protection) |
 | 14 | Workflow token | Default workflow permission is `read` | `gh api repos/<repo>/actions/permissions/workflow --jq .default_workflow_permissions` |
+| 15 | Head branch deletion | "Automatically delete head branches" is on, so that GitHub retargets the next PR of a stack when there is no GitHub stack. Without admin rights, the item is `unknown` and report-only | [guardrails.md](guardrails.md#head-branch-deletion) |
 
 ## Report only
 
