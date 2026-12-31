@@ -78,7 +78,7 @@ Run this pipeline for each slice:
 
 **Review it.** Once the comment sweep reports done, a **new** review subagent calls the Skill tool with `flow-state:code-review` in the slice worktree, with the slice's base as the fixed point: the dependency's branch, or `origin/<default branch>`.
 
-**Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits. For a finding under the review's `## Conflicts`, it does what the entry says. It reports each unmet item and each spec gap.
+**Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits. It settles clashing findings as "When the standards, the spec and the code disagree" in `WORKER.md` says, also when the review has no `## Conflicts` section. It reports each unmet item and each spec gap.
 
 **Review a changed slice again.** Before you open each PR, read the spec again with the script. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
 
@@ -93,12 +93,12 @@ Then, in the slice worktree:
 1. `git push -u origin <slice branch>`
 2. `gh api repos/{owner}/{repo}/pulls -F title=@<title file> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
 
-**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type, the skipped checks and the existing bypasses it found. When its report has a **Pending** fix, it could not start a checker. Do the caller's part of `${CLAUDE_PLUGIN_ROOT}/skills/fixing-ci/references/check-the-fix.md`, section 3: start the checker, then an implementer subagent that resumes. Repeat until no fix is pending; only then has **Fix its CI** finished. CI never blocks the frontier: slices that depend on this one start without waiting.
+**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type, the skipped checks, the existing bypasses it found, and each spec gap and unmet item its fixes made. When its report has a **Pending** fix, it could not start a checker. Do the caller's part of `${CLAUDE_PLUGIN_ROOT}/skills/fixing-ci/references/check-the-fix.md`, section 3: start the checker, then an implementer subagent that resumes. Repeat until no fix is pending; only then has **Fix its CI** finished. CI never blocks the frontier: slices that depend on this one start without waiting.
 
 **Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI**. A base fix needs no cascade from you: `fixing-ci` cascades it itself.
 
 1. Find the branches above it: every PR of this repo (not of a fork) whose base is the changed branch, and every PR above those. Wait until any **Fix its CI** running in their slice worktrees finishes.
-2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` with `<PR of the changed branch> update`, and the path of the slice worktree of each PR above. In `update` mode it skips a PR that is up to date, so it starts the cascade at the changed branch and reaches every fan-out above it. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack.
+2. Start an **implementer subagent** that calls the Skill tool with `flow-state:fixing-merge-conflicts` with `<PR of the changed branch> update`, and the path of the slice worktree of each PR above. In `update` mode it skips a PR that is up to date, so it starts the cascade at the changed branch and reaches every fan-out above it. It rebases each branch, resolves semantic conflicts by the spec's intent, verifies, pushes, and cascades up the stack. It reports each spec gap and unmet item that its changes made, with the PR.
 3. Start **Fix its CI** again for each PR it pushed, because the push starts CI again.
 
 Then re-check the frontier: a completed slice usually unblocks others. Start them immediately.
@@ -111,7 +111,7 @@ Check each PR's CI state fresh, then report to the user:
 
 - **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`, what was tried and why it is stuck. Name each skipped check, for example "green, 2 skipped: docs, e2e". Show where a stack branches at a fan-out.
 - **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
-- **Spec gaps and unmet items.** For each PR, each spec line that was not built as written, with what was built instead and why. Then each standard or spec line that lost a review conflict, with the rule that settled it. The user decides whether to change the spec or the standard.
+- **Spec gaps and unmet items.** For each PR, every one that a subagent reported, also after the PR opened. For each, give what "When the standards, the spec and the code disagree" in `${CLAUDE_PLUGIN_ROOT}/WORKER.md` says to report. The user decides whether to change the spec or the standard.
 - **Repo commands.** Each of the repo's own commands you used in place of a flow-state skill.
 - **Skipped text.** Each `SKIPPED COMMENT` line from the script, with its author and link.
 - **Added dependencies.** Each dependency the join rule added.

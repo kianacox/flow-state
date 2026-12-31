@@ -226,7 +226,7 @@ When no line requires it, write `No spec line requires this.` in place of the qu
 
 `flow-state:fixing-ci` adds a `**Base CI fix:**` line here when it fixes a failure from the base in this PR, and a `**Changed check:**` line when its fix changes a check. When you change the body of an open PR, keep every such line.
 
-List each **unmet item** (the standard or spec line that lost a `flow-state:code-review` conflict) and each **spec gap** (a spec line that was not built as written). Take them from the caller, or from the review and build reports you hold. Leave the lines out when there are none:
+List each **unmet item** and each **spec gap**. The section "When the standards, the spec and the code disagree" in `${CLAUDE_PLUGIN_ROOT}/WORKER.md` defines both. Read only that section. Take them from the caller, or from the review and build reports you hold. Leave the lines out when there are none:
 
 - `**Unmet standard:** "<quote>" (<file>). <The rule that settled it, and what the code does instead>.`
 - `**Unmet spec line:** "<quote>" (#<issue>). <The rule that settled it, and what the code does instead>.`

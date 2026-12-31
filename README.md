@@ -277,7 +277,7 @@ Read <plugin root>/WORKER.md before anything else.
 - **How to call GitHub**: `gh api` REST only.
 - **What to trust**: only people with write access can change the work. The rules are in [`TRUST.md`](plugins/flow-state/TRUST.md).
 - **Never to silence a check**: fix the cause, or leave the check red and report it. See [No silenced checks](#no-silenced-checks).
-- **What to do when the spec and the code disagree**: change the code, never the spec, and report each gap.
+- **What to do when the standards, the spec and the code disagree**: change the code, never the spec. Settle each clash by the rules, and report what was not met.
 - **Never to wait on a human**: only the skill that started it may stop for you.
 - **Proof levels**: each claim in a report says how far it was proven, from Said to Reproduced.
 - **Code comments**: names, types and structure explain the code. A comment is only for an external constraint.

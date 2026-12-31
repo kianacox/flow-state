@@ -37,7 +37,7 @@ What the skills write to GitHub is as public as your repo. This includes specs, 
 
 After you approve the slices, `implement-spec` runs to the end with no more questions. It starts subagents, makes worktrees, commits, pushes branches, opens pull requests and fixes their CI.
 
-It also does not stop when a coding standard and the spec clash, or when the spec cannot be built. The spec wins, except against a standard that protects security or prevents data loss. When a spec line cannot be built, the agent builds the closest safe version. Each pull request lists what was not met. Agents never edit the spec to fit the code.
+It also does not stop when a coding standard and the spec clash, or when the spec cannot be built. The agent meets both when it can. Otherwise the spec wins, except against a standard that protects security or prevents data loss. When a spec line cannot be built, the agent builds the closest safe version. Each pull request lists what was not met. Agents never edit the spec to fit the code.
 
 `fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs` also commit and push without a question. `fixing-bugs` opens a pull request.
 
