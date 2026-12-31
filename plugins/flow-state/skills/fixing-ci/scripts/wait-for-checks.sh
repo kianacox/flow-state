@@ -5,8 +5,10 @@ readonly EXIT_GREEN=0
 readonly EXIT_FAILED=1
 readonly EXIT_TIMEOUT=2
 readonly EXIT_USAGE=3
+readonly EXIT_NO_CHECKS=4
 
 readonly POLL_SECONDS=20
+readonly MINIMUM_WAIT_SECONDS=60
 readonly NO_CHECKS_GRACE_SECONDS=120
 readonly DEFAULT_TIMEOUT_SECONDS=1800
 
@@ -91,27 +93,29 @@ print_summary() {
   echo "commit: $sha"
   echo "passed: $passed_count  failed: $failed_count  pending: $pending_count"
   local line
-  for line in "${failed_lines[@]}" "${pending_lines[@]}"; do
+  for line in ${failed_lines[@]+"${failed_lines[@]}"} ${pending_lines[@]+"${pending_lines[@]}"}; do
     echo "$line"
   done
   echo "result: $result"
 }
 
-started_at=$SECONDS
+started_at=$(date +%s)
+previous_checks=
 
 while true; do
-  elapsed=$((SECONDS - started_at))
+  elapsed=$(($(date +%s) - started_at))
 
   if check_runs=$(fetch_check_runs) && commit_statuses=$(fetch_commit_statuses); then
-    tally_checks "$check_runs"$'\n'"$commit_statuses"
+    current_checks=$(printf '%s\n%s\n' "$check_runs" "$commit_statuses" | sort)
+    tally_checks "$current_checks"
     total_count=$((passed_count + failed_count + pending_count))
 
     if [[ $total_count -eq 0 && $elapsed -ge $NO_CHECKS_GRACE_SECONDS ]]; then
       print_summary "no-checks"
-      exit "$EXIT_GREEN"
+      exit "$EXIT_NO_CHECKS"
     fi
 
-    if [[ $total_count -gt 0 && $pending_count -eq 0 ]]; then
+    if [[ $total_count -gt 0 && $pending_count -eq 0 && $elapsed -ge $MINIMUM_WAIT_SECONDS && $current_checks == "$previous_checks" ]]; then
       if [[ $failed_count -gt 0 ]]; then
         print_summary "failed"
         exit "$EXIT_FAILED"
@@ -119,6 +123,7 @@ while true; do
       print_summary "green"
       exit "$EXIT_GREEN"
     fi
+    previous_checks=$current_checks
   else
     echo "GitHub API call failed after ${elapsed}s; retrying." >&2
   fi

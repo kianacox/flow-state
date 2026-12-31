@@ -139,7 +139,7 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@<major>
+      - uses: actions/checkout@<commit sha> # <tag>
       <setup steps>
       - run: <install from the lockfile>
       - run: <format-check>
@@ -149,7 +149,7 @@ jobs:
 ```
 
 - **Runner:** `ubuntu-latest` is a default. The user can change it.
-- **Action versions:** put the current major tag of each action in place of `<major>`. Look it up; do not copy it from memory: `gh api repos/<owner>/<action>/releases/latest --jq .tag_name` (for example `repos/actions/checkout`). Use the major part only (`v5` from `v5.0.1`).
+- **Action versions:** pin each action to a full commit SHA, with its tag as a comment. A tag can move to other code; a SHA cannot. Look both up; do not copy them from memory. Get the tag with `gh api repos/<owner>/<action>/releases/latest --jq .tag_name` (for example `repos/actions/checkout`), then its SHA with `gh api repos/<owner>/<action>/commits/<tag> --jq .sha`.
 - **Setup steps:** the ecosystem's official setup action, or the toolchain manager's. Its dependency cache is optional; turn it on when the setup action has one.
 - **Install:** the package manager's locked install, which fails when the lockfile is out of step with the manifest. Use the same command as the cloud setup.
 - CI does not need lefthook. It runs the checks directly.
