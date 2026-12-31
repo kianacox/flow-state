@@ -20,7 +20,7 @@ gh api "repos/<repo>/pulls?head=<owner>:<base ref>&state=all" --jq '[.[] | selec
 
 When `merged_at` is set, the base merged:
 
-- **Upstream**: that PR's `head.sha`. It holds every commit below this PR. Fetch it with `git fetch origin refs/pull/<number>/head`. When `git merge-base --is-ancestor <its head sha> <head sha>` fails, one of the branches was rebased since. Then use the [upstream after a rebase](#upstream-after-a-rebase).
+- **Upstream**: [find the upstream](#find-the-upstream), with that PR as the PR below.
 - **New base**: that PR's `base.ref`. When that branch's PR has merged too, repeat the lookup on it. Stop at a branch with an open PR, or at the default branch.
 
 ### GitHub already retargeted the PR
@@ -39,25 +39,36 @@ When the repo deletes head branches after merge, GitHub moves the PR's base down
    gh api --paginate "repos/<repo>/pulls?state=closed&per_page=100" --jq '.[] | select(.head.ref | startswith("<spec#>-<dep slice#>-")) | select(.merged_at != null) | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.sha] | @tsv'
    ```
 
-2. Fetch its head, which stays on GitHub after the branch is gone: `git fetch origin refs/pull/<number>/head`.
-3. The base merged when both are true. Otherwise GitHub, or an earlier run, has already dropped the commits, and there is nothing to undo or repeat.
-   - `git merge-base --is-ancestor <its head sha> <head sha>` passes: the branch still holds the merged commits.
-   - `git merge-base --is-ancestor <its head sha> origin/<base ref>` fails: the base does not hold those same commits. It passes after a merge commit, and then a normal rebase is enough.
+2. [Find the upstream](#find-the-upstream), with that PR as the PR below.
+3. Run `git merge-base --is-ancestor <upstream> origin/<base ref>`. When it passes, the branch holds no old commits: GitHub or an earlier run has dropped them, or the base holds them. The base has not merged in this sense, and there is nothing to undo. When it fails, the base merged, and the **new base** is the PR's current base.
 
-   Then use:
-   - **Upstream**: its `head.sha`.
-   - **New base**: the PR's current base.
+## Find the upstream
 
-### Upstream after a rebase
+The **upstream** is the commit just below the first commit that this PR owns. `git rebase --onto <base> <upstream>` replays only what comes after it. Too low an upstream costs a conflict. Too high an upstream loses a commit. When in doubt, stop.
 
-List what the branch adds to the new base: `git log --reverse --format='%H %aI %s' origin/<new base>..<head sha>`. Compare it with the commits of the merged PR: `gh api --paginate repos/<repo>/pulls/<number>/commits --jq '.[].commit | [.author.date, (.message | split("\n")[0])] | @tsv'`. A rebase keeps the author date and the title.
+The **lower SHA** is the head SHA that the PR below had before you rebased it in this run, or the head SHA of the PR below when it has merged. A merged PR's head stays on GitHub: `git fetch origin refs/pull/<number>/head`. With neither, there is no lower SHA.
 
-- **The list holds commits of the merged PR:** the upstream is the last of them.
-- **It holds none:** the branch is already clean. The upstream is `git merge-base origin/<new base> <head sha>`. Often only the retarget is left to do.
+1. When there is a lower SHA and `git merge-base --is-ancestor <lower sha> <head sha>` passes, the upstream is the lower SHA. Done.
+2. Otherwise, a branch was rebased since. List what this branch adds, oldest first, with dates in UTC. Leave out `<lower sha>` when there is none:
 
-### Old range
+   ```sh
+   TZ=UTC0 git log --reverse --topo-order --date=format-local:%Y-%m-%dT%H:%M:%SZ --format='%H %ad %s' <head sha> --not origin/<base ref or new base> <lower sha>
+   ```
 
-When the base merged, the old range is `<upstream>..<head sha>`. The old base branch can be gone, so do not compute it from `origin/<base ref>`.
+   List the commits of the PR below, open or merged, and of each merged PR below that one. Find those as "GitHub already retargeted the PR", item 1, says:
+
+   ```sh
+   gh api --paginate "repos/<repo>/pulls/<number>/commits?per_page=100" --jq '.[].commit | [.author.date, (.message | split("\n")[0])] | @tsv'
+   ```
+
+   A rebase keeps the author date and the title. A commit is an **old copy** when both are equal. Each commit of a lower PR matches one commit only.
+
+   Go through this branch's list from the top:
+   - The old copies before the first other commit are the ones to drop. The first other commit is the first commit that this PR owns. The upstream is its parent: `git rev-parse <first own commit>^`.
+   - The first commit is not an old copy: drop nothing. The upstream is still its parent.
+   - **An old copy comes after an own commit:** stop. Rebase and push nothing. Report both commits: a person must say which ones to keep.
+   - The list is empty: the upstream is `git merge-base origin/<base ref or new base> <head sha>`.
+   - Every commit is an old copy: stop and report that this PR has no commits of its own.
 
 ## Retarget
 
@@ -80,11 +91,21 @@ Exit codes:
 
 - `0`: the base is right, and the stack is back.
 - `1`: the base did not change, and the stack is as it was. Try once more, then report it. The user must not merge this PR until its base is right: its code would not reach the default branch.
-- `2`: the stack is not back. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/link-prs-as-stack.sh" <repo> <the PR numbers after WAS STACK>` once. When a `KEPT` line was printed too, run the retarget once more after it. When a `FAILED` or `UNKNOWN` line is left, go on with the skill, and tell the user:
+- `2`: the stack is not back. When a `KEPT` line was printed, run the retarget once more first: the link script refuses a chain whose bottom base is wrong. Then run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/link-prs-as-stack.sh" <repo> <the PR numbers after WAS STACK>` once. When a `FAILED` or `UNKNOWN` line is left, go on with the skill, and tell the user:
   - which PRs were linked, and the reason;
   - for `FAILED`: open one of the PRs on GitHub, select the stack banner, check the PRs in the preview, and confirm. Until then, retarget the next PR to the default branch before each merge;
   - for `UNKNOWN`: look for a stack on the page of each PR before a merge. Merging the top PR of a GitHub stack lands the whole stack.
 - `3`: wrong arguments.
+
+### A chain in no GitHub stack
+
+A run that was killed between the unstack and the link leaves the PRs in no GitHub stack, and nothing on GitHub shows it. So check each PR whose stack number is `none`: walk the stack down and up, as below. When two or more open PRs form a chain, and none of them is in a GitHub stack, name them in the report, also when there is nothing to rebase. Say that no GitHub stack links them, and that an earlier run can be the cause. Give the command:
+
+```sh
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/link-prs-as-stack.sh" <repo> <pr number> <pr number> ...
+```
+
+Do not run it yourself, unless this run printed a `WAS STACK` line for these PRs: a person can have chosen no GitHub stack.
 
 ## Walking the stack
 

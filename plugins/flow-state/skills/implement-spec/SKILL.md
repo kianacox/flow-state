@@ -144,7 +144,7 @@ Check each PR's CI state fresh, then report to the user:
   3. Confirm.
 - **How to merge.** Say which of these ways fits each stack, in this order. A `SINGLE` PR merges on its own.
   - **`OUTSIDE` PR with no stack number:** way 2, after the PR below it has merged.
-  - **`OUTSIDE` PR with a stack number:** merge the PR below its GitHub stack first. Then check the base of the stack's bottom PR. When it is the default branch, way 1 fits. When it is not, GitHub refuses a retarget while the PR is linked. Take the stack apart with `gh api -X POST repos/{owner}/{repo}/stacks/{stack number}/unstack`, retarget the bottom PR, and link the PRs again with the banner.
+  - **`OUTSIDE` PR with a stack number:** merge the PR below its GitHub stack first. Then check the base of the stack's bottom PR. When it is the default branch, way 1 fits. When it is not, run `/flow-state:fixing-merge-conflicts <bottom PR>`. It rebases the PRs, changes the base, and links them again. GitHub refuses a new base while a PR is linked, so do not try it by hand.
   - **`UNKNOWN` PR:** give none of the ways. Tell the user to merge it only after the check on its page: way 2 or 3 on a linked PR can land the whole stack.
 
   The ways:

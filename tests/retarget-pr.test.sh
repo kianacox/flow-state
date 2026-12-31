@@ -3,6 +3,7 @@ set -uo pipefail
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 readonly script="$repo_root/plugins/flow-state/scripts/retarget-pr.sh"
+readonly link_script="$repo_root/plugins/flow-state/scripts/link-prs-as-stack.sh"
 sandbox=$(mktemp -d)
 trap 'rm -rf "$sandbox"' EXIT
 export FAKE_GITHUB="$sandbox/github"
@@ -301,6 +302,34 @@ expect_exit 2
 expect_report "WAS STACK 3: #8 #9
 BASE #8: main
 UNKNOWN #8 #9: Bad Gateway (HTTP 502)"
+
+for reason in "Conflict (HTTP 409)" "Pull requests #8, #9 are already part of a stack (HTTP 422)" "Request Timeout (HTTP 408)"; do
+  start_with_linked_chain_on_a_merged_branch "a stack that GitHub may have made is unknown: $reason"
+  github_fails "POST stacks 8 9" "refused $reason"
+  github_fails "POST stacks 8 9" "refused $reason"
+  retarget 8 main
+  expect_exit 2
+  expect_report "WAS STACK 3: #8 #9
+BASE #8: main
+UNKNOWN #8 #9: $reason"
+done
+
+start_with_linked_chain_on_a_merged_branch "after a kept base and a failed link, a second retarget and then a link repair both"
+github_fails "PATCH pulls/8 main" "refused Forbidden (HTTP 403)"
+github_fails "POST stacks 8 9" "refused Forbidden (HTTP 403)"
+github_fails "POST stacks 8 9" "refused Forbidden (HTTP 403)"
+retarget 8 main
+expect_exit 2
+expect_report "WAS STACK 3: #8 #9
+KEPT #8: Forbidden (HTTP 403)
+FAILED #8 #9: Forbidden (HTTP 403)"
+output=$("$BASH" "$link_script" acme/web 8 9 2>&1)
+expect_report "FAILED #8 #9: the base of #8 is a, not the default branch main"
+retarget 8 main
+expect_exit 0
+output=$("$BASH" "$link_script" acme/web 8 9 2>&1)
+expect_report "STACK 20: #8 #9"
+expect_github "#8>main #9>b [8,9]"
 
 for arguments in "" "acme/web 8" "acme 8 main" "acme/web #8 main" "acme/web 8 -x" "acme/web 8 x;id" "acme/web 8 main more"; do
   start_scenario "bad arguments are refused: $arguments"

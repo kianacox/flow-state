@@ -45,10 +45,12 @@ When the check fails on the bottom PR, check the default branch tip too (`commit
    git worktree add --detach ../<repo name>-ci-<fix pr> origin/<fix head ref>
    ```
 
+   Record the **start SHA** as in `fixing-ci` step 4.
+
 2. Run the CI command and see it fail the same way. Fix the cause as in `fixing-ci` step 5. Run the command again until it passes.
 3. Commit the fix on its own: `fix(ci): <what you fixed>`. The body names the check and the cause, and says it came from the base. Never use `--no-verify`.
 4. Check the fix with [`check-the-fix.md`](check-the-fix.md), with `origin/<fix head ref>` as the start of the diff. When the fix is **pending**, stop here and keep the worktree. When no commit is left, remove the worktree, skip sections 4 and 5, and go back to `fixing-ci`.
-5. Read the fix PR again: `gh api repos/<repo>/pulls/<fix pr> --jq '[.state, .merged_at] | @tsv'`. When it is not open, do not push: a push to a merged branch never reaches the default branch. Start again from section 1. In the new fix PR's worktree, use `git cherry-pick <your commit>` in place of items 2 and 3, run the CI command, and go on from item 4. When no open PR is left in the chain, record the failure for **Not fixed**, with the commit and the path of its worktree.
+5. Read the fix PR again: `gh api repos/<repo>/pulls/<fix pr> --jq '[.state, .merged_at] | @tsv'`. When it is not open, do not push: a push to a merged branch never reaches the default branch. Start again from section 1. In the new fix PR's worktree, use `git cherry-pick <start SHA>..<your last commit>` in place of items 2 and 3, run the CI command, and go on from item 4. When no open PR is left in the chain, record the failure for **Not fixed**, with the commits and the path of their worktree.
 6. Push as in `fixing-ci` step 6, items 3 and 4, with `<fix head ref>` as the head ref. This works on a PR in a GitHub stack, and the PR stays in it.
 
 **Done when:** the fix is judged "fixed" and `git log origin/<fix head ref> -1` shows the `fix(ci):` commit, or the failure is recorded for **Not fixed**, or the fix is pending.

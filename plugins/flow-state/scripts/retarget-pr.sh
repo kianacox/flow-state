@@ -21,10 +21,14 @@ readonly PR_FIELDS='[.state, .base.ref, (.stack.number // "none")] | @tsv'
 readonly OPEN_PRS='[.pull_requests[] | select(.state == "open")]'
 readonly OPEN_NUMBERS="$OPEN_PRS | map(.number) | join(\" \")"
 readonly CAN_BE_LINKED="$OPEN_PRS | . as \$prs | [range(1; length) | \$prs[.].base.ref == \$prs[. - 1].head.ref] | all"
-readonly REFUSAL='\(HTTP 4[0-9][0-9]\)$'
+readonly CERTAIN_REFUSAL='\(HTTP (400|401|403|404|422|429)\)$'
 
 last_error() {
   tr -s '\n' ' ' < "$error_log" | sed -e 's/^gh: //' -e 's/ $//'
+}
+
+is_certain_refusal() {
+  [[ $1 != *"already part of a stack"* && $1 =~ $CERTAIN_REFUSAL ]]
 }
 
 as_refs() {
@@ -69,7 +73,7 @@ link_again() {
     echo "UNKNOWN $(as_refs "$@"): #$pr is in stack $stack: $reason"
     return 1
   done
-  if [[ $reason =~ $REFUSAL ]]; then
+  if is_certain_refusal "$reason"; then
     echo "FAILED $(as_refs "$@"): $reason"
   else
     echo "UNKNOWN $(as_refs "$@"): $reason"
