@@ -43,4 +43,4 @@ A **pending** fix is committed, but not checked and not pushed. The run is not f
 **To resume**, work in the kept checkout. Do not start again from step 1. Do section 2 with the verdict, and count the earlier verdicts. When section 2 needs a new checker and you cannot start one, the fix is pending again. Otherwise go on to the end of `fixing-ci`:
 
 - **Code**: from step 6, item 3.
-- **Base**: from [`base-failures.md`](base-failures.md), section 3, item 5. Then step 4 for the Code failures.
+- **Base**: from [`base-failures.md`](base-failures.md), section 3, item 5, to the end of that file. Then step 4 for the Code failures.

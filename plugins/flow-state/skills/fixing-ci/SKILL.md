@@ -71,9 +71,9 @@ Settle every Base fix before you start on Code. When one is **pending**, go to s
 
 Skip this step and steps 5 and 6 when no failure is Code.
 
-Run `git fetch origin <head ref>`. Then:
+Run `git fetch origin +refs/heads/<head ref>:refs/remotes/origin/<head ref>`. A plain `git fetch origin <head ref>` does not update `origin/<head ref>` in a clone of one branch. Then:
 
-- **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git pull --ff-only`. When that fails (for example after a rebase in step 3), use a worktree.
+- **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git merge --ff-only origin/<head ref>`. When that fails (for example after a rebase in step 3), use a worktree.
 - **Worktree**: in every other case. The current checkout can hold other work, so leave it alone:
 
   ```sh
@@ -82,7 +82,9 @@ Run `git fetch origin <head ref>`. Then:
 
   Install the dependencies with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`). A new worktree has none of the repo's installed dependencies, so the pre-commit hooks can skip with no error.
 
-**Done when:** the checkout you fix in is at `origin/<head ref>`, with its dependencies installed.
+Record the **start SHA**: `git rev-parse HEAD` in the checkout, before you change anything. After each push that succeeds, the start SHA is the commit you pushed.
+
+**Done when:** the checkout you fix in is at `origin/<head ref>`, with its dependencies installed, and you hold the start SHA.
 
 ## 5. Fix Code failures
 
@@ -104,7 +106,7 @@ When step 5 left no fix, go to step 7.
 1. Make one commit with all Code fixes. Use the commit style from `git log origin/<default branch>`. The body lists each failure and its fix. Pre-commit hooks run. When a hook fails, fix the cause as in step 5 and commit again. Never use `--no-verify`.
 2. Check the fix with [`references/check-the-fix.md`](references/check-the-fix.md). Push only a commit whose every fix is judged "fixed". When the fix is **pending**, go to step 10.
 3. Push: `git push origin HEAD:<head ref>`. Never force-push.
-4. When the push is rejected because the branch moved: `git fetch origin <head ref>`, rebase your commit onto `origin/<head ref>`, and push once more. When the rebase had conflicts, do item 2 again before that push. When it fails again, stop and report.
+4. When the push is rejected because the branch moved: `git fetch origin +refs/heads/<head ref>:refs/remotes/origin/<head ref>`, move every commit you made with `git rebase --onto origin/<head ref> <start SHA>`, and push once more. Before that push, `git log origin/<head ref>..HEAD` must show each of your commits. When one is gone and its change is not in `origin/<head ref>`, stop and report. A plain rebase can bring back commits of a merged PR, because GitHub rebases the branches of a GitHub stack after a merge. When the rebase had conflicts, do item 2 again before that push. When it fails again, stop and report.
 5. When the fix changes, loosens or removes a check, add one line under `## Merge Danger` in the PR body, in the form that `flow-state:pr` gives for a **Changed check**. Get and update the body as in [`references/base-failures.md`](references/base-failures.md), section 4.
 
 **Done when:** every fix in the pushed commit is judged "fixed" and `git log origin/<head ref> -1` shows your commit, and the PR body has a **Changed check** line for each check it changes, loosens or removes. Or no fix was left to push, or the fix is pending.

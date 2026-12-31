@@ -26,7 +26,7 @@ flow-state collects no data and sends nothing to a service of its own. It has no
 ### Network
 
 - **GitHub:** the skills call GitHub through `gh`. They read and write issues, sub-issues, pull requests, GitHub stacks, comments, check runs, workflow runs, rulesets and repo settings in the repo you work in. `setting-up-repo` also reads your login, your user or organisation plan, and public release data of the GitHub Actions it sets up.
-- **Bundled scripts:** `read-trusted-issue.sh`, `wait-for-checks.sh` and `link-prs-as-stack.sh` call GitHub through `gh`. No other bundled script makes a network call of its own.
+- **Bundled scripts:** `read-trusted-issue.sh`, `wait-for-checks.sh`, `link-prs-as-stack.sh` and `retarget-pr.sh` call GitHub through `gh`. No other bundled script makes a network call of its own.
 - **Your repo's commands:** the skills run the install, lint, typecheck and test commands that your repo defines. These can download packages.
 - **New tools and audits:** `setting-up-repo` installs the tools you agree. It also runs your package manager's audit command, for example `npm audit`. That command can send your dependency names and versions to the package registry.
 - **Documentation:** an agent can read public documentation when a task needs it.
@@ -46,7 +46,7 @@ The skills are told never to make a check pass while its problem is still there.
 ### git
 
 - The skills push to the branch you work on, to slice branches, and to pull requests in the same stack.
-- `fixing-merge-conflicts` rebases the pull request you name and every pull request stacked on it. It force-pushes each one with `--force-with-lease`.
+- `fixing-merge-conflicts` rebases the pull request you name and every pull request stacked on it. It force-pushes each one with `--force-with-lease`. GitHub refuses a new base for a pull request in a GitHub stack. When one needs a new base, the skill takes the GitHub stack apart, changes the base, and links the pull requests again. It tells you when the last step fails.
 - `fixing-ci` can fix a lower pull request of the stack, when the failure comes from there. It then rebases and force-pushes every pull request above that one.
 - The skills are told never to push to the default branch, except for the first commit of a new repo that `setting-up-repo` creates.
 - They never build, run or push to a pull request from a fork. `code-review` can read its diff.

@@ -17,27 +17,32 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 
 ## 1. Check the PR
 
+Read every fact from GitHub now, also for each PR of the cascade. After a merge, GitHub can have rebased or retargeted a PR in a GitHub stack. Then a local branch, or a SHA from an earlier step, is old. **Fetch** a branch always with `git fetch origin +refs/heads/<ref>:refs/remotes/origin/<ref>`. A plain `git fetch origin <ref>` does not update `origin/<ref>` in a clone of one branch, and an old `origin/<ref>` can lose commits.
+
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git` (`git@github.com:acme/web.git` gives `acme/web`). Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
 2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '[.[] | select(.head.repo.full_name == .base.repo.full_name)][0].number // empty'`. When the branch name is empty (a detached checkout) or there is no PR, stop and report it.
 3. Get the PR facts:
 
    ```sh
-   gh api repos/<repo>/pulls/<pr> --jq '[.number, .html_url, .head.ref, .head.sha, .base.ref, .mergeable, .mergeable_state, .rebaseable, .head.repo.full_name, .base.repo.full_name] | @tsv'
+   gh api repos/<repo>/pulls/<pr> --jq '[.number, .html_url, .head.ref, .head.sha, .base.ref, .mergeable, .mergeable_state, .rebaseable, .head.repo.full_name, .base.repo.full_name, .state, (.stack.number // "none")] | @tsv'
    ```
+
+   The last field is the number of the **GitHub stack** that the PR is in. When it is `none`, but a PR above or below this one is open, do the check in [`references/stack.md`](references/stack.md#a-chain-in-no-github-stack).
 
    When `mergeable` or `rebaseable` is `null`, GitHub is still computing it. Wait 5 seconds (`sleep 5`) and ask again, up to 5 times.
 4. **Stop** when one of these is true:
+   - The state is not `open`.
    - The head repo is not the base repo: it is a fork PR.
    - The head ref is the default branch.
    - A ref fails the branch name check in `TRUST.md`.
-5. Check whether the **base merged**: a lower PR of the stack has merged, and this branch still holds its commits. Follow [`references/stack.md`](references/stack.md#base-merged). It gives the **new base** and the **upstream** for the rebase.
+5. Check whether the **base merged**: a lower PR of the stack has merged, and this PR still targets its branch or still holds its commits. When GitHub has already done the rebase and the retarget, the base has not merged in this sense, and you leave that work as it is. Follow [`references/stack.md`](references/stack.md#base-merged). It gives the **new base** and the **upstream** for the rebase.
 6. The PR needs a rebase when one of these is true:
    - it **conflicts**: `mergeable` is `false`, `mergeable_state` is `dirty`, or `rebaseable` is `false`. `mergeable` tests a merge commit only, so a PR can be mergeable and still fail to rebase;
    - its **base merged** (item 5);
-   - you have `update`, and it is **behind**: `git merge-base --is-ancestor origin/<base ref> origin/<head ref>` fails after `git fetch origin <base ref> <head ref>`.
+   - you have `update`, and it is **behind**: `git merge-base --is-ancestor origin/<base ref> origin/<head ref>` fails after you fetch both branches.
 
    When none is true: without `update`, report "nothing to do: no conflicts" and stop. With `update`, go to step 7.
-7. Record the **old range**: `<old base>..<head sha>`, where `<old base>` is `git merge-base origin/<base ref> <head sha>`. When the base merged, take the old range from [`references/stack.md`](references/stack.md#old-range).
+7. Record the **old range**: `<old base>..<head sha>`, where `<old base>` is `git merge-base origin/<base ref> <head sha>`. When the base merged, or the PR's base is the branch of another PR, the branch can hold old copies of commits from the PRs below. Then take the **upstream** from [`references/stack.md`](references/stack.md#find-the-upstream), and the old range is `<upstream>..<head sha>`.
 8. Read the **intent**. Take the spec and slice numbers from the branch name, `<spec#>-<slice#>-<slug>` (`12-14-add-filter` gives spec `#12`, slice `#14`). When the name has no numbers, take the slice from the `Closes #` line of the PR body, and the spec from the slice's `Part of #` line. Read each issue, with its `## Spec update` comments:
 
    ```sh
@@ -50,9 +55,9 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 
 ## 2. Pick the checkout
 
-Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merged). When the caller gave a worktree for this PR, check the **In place** rule there. Then:
+Fetch the head branch and the base branch (and the new base, if the base merged). When the caller gave a worktree for this PR, check the **In place** rule there. Then:
 
-- **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git pull --ff-only`. When that fails, use a worktree.
+- **In place**: the current branch is `<head ref>`, `git status --porcelain` is empty, and `git rev-list --count origin/<head ref>..HEAD` is 0. Fast-forward with `git merge --ff-only origin/<head ref>`. When that fails, use a worktree.
 - **Worktree**: in every other case. The current checkout can hold other work, so leave it alone:
 
   ```sh
@@ -61,7 +66,9 @@ Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merg
 
   Install the dependencies with the repo's locked install command (find it in CI, the manifest scripts or `AGENTS.md`). A new worktree has none of the repo's installed dependencies, so the pre-commit hooks can skip with no error.
 
-**Done when:** the checkout you rebase in is at `origin/<head ref>`, with its dependencies installed.
+Run `git rev-parse HEAD` in the checkout. It must be `<head sha>` from step 1. When it is not, the branch moved or your fetch is old: do not rebase. Start again from step 1, one time only. When it differs again, stop and report.
+
+**Done when:** the checkout you rebase in is at `<head sha>`, with its dependencies installed.
 
 ## 3. Rebase
 
@@ -69,7 +76,7 @@ Run `git fetch origin <head ref> <base ref>` (and the new base, if the base merg
 git rebase origin/<base ref>
 ```
 
-When the base merged, rebase onto the new base and drop the merged PR's commits: `git rebase --onto origin/<new base> <upstream>`.
+With an **upstream** from step 1.7, replay only the commits after it: `git rebase --onto origin/<base ref or new base> <upstream>`.
 
 During a rebase, `--ours` is the **base** side and `--theirs` is the PR commit being replayed.
 
@@ -95,20 +102,23 @@ After each commit's conflicts are resolved, `git add` the files, then `git rebas
 
 ## 5. Push
 
-```sh
-git push --force-with-lease=<head ref>:<head sha> origin HEAD:<head ref>
-```
+1. Read the PR again: `gh api repos/<repo>/pulls/<pr> --jq '[.state, .head.sha, .base.ref] | @tsv'`. When a value differs from step 1, push nothing. GitHub or a person changed the PR while you worked. Start again from step 1 in a new worktree, one time only. When it differs again, stop and report.
+2. Compare the commits before and after: `git range-diff <old range> origin/<base ref or new base>..HEAD`. A line with `<` is an old commit with no partner. For each one, look for its author date and title (`git log -1 --format='%at %s' <sha>`) in `git log --format='%at %s' origin/<base ref or new base>..HEAD`, and for `- <sha>` in the output of `git cherry origin/<base ref or new base> <head sha>`. When neither shows it, the rebase lost the commit: push nothing, stop, and report the commit and the worktree.
+3. Push. This works on a PR in a GitHub stack, and the PR stays in it:
 
-`<head sha>` is the SHA from step 1, so the push fails when someone pushed to the branch since then. When the push fails, stop and report. Do not retry.
+   ```sh
+   git push --force-with-lease=<head ref>:<head sha> origin HEAD:<head ref>
+   ```
 
-When the base merged and the new base differs from the PR's base, retarget the PR: `gh api -X PATCH repos/<repo>/pulls/<pr> -f base=<new base>`.
+   `<head sha>` is the SHA from step 1, so the push fails when someone pushed to the branch since then. When the push fails, stop and report. Do not retry.
+4. When the base merged and the new base differs from the PR's base, retarget the PR with [`references/stack.md`](references/stack.md#retarget). Do this only after the push, so that a failed push never leaves a GitHub stack taken apart.
 
-Then compare the PR's commits before and after: `git range-diff <old range> origin/<base ref or new base>..HEAD`. The **diff note** is:
+The **diff note** comes from the `git range-diff` output of item 2:
 
 - `Diff unchanged.` when every line of the output pairs two commits with `=`.
 - Otherwise `Diff changed in: <files>`, with the files under the `## <path> ##` headers in the output.
 
-**Done when:** the push succeeds, `git rev-parse HEAD` equals `git rev-parse origin/<head ref>` after a fetch, the base is correct, and you have the diff note.
+**Done when:** the push succeeds, `git rev-parse HEAD` equals `git rev-parse origin/<head ref>` after a fetch, the base is correct, and you have the diff note. A PR that was in a GitHub stack is still in one (`.stack.number` of the PR), or you hold the script line that says why not.
 
 ## 6. Comment on the PR
 
@@ -128,6 +138,8 @@ Rebased onto `<base>` and resolved merge conflicts. <diff note>
 
 Make semantic rows bold so reviewers check them first. When the rebase had no conflicts, post one line: `Rebased onto <base>. <diff note>`.
 
+When you dropped old copies by date and title ([`references/stack.md`](references/stack.md#find-the-upstream), item 2), add a line for each one: `Dropped <sha> <title>: it belongs to #<pr>.` Then a wrong drop can be found and undone.
+
 **Done when:** the comment is posted.
 
 ## 7. Cascade up the stack
@@ -138,7 +150,11 @@ Find the open PRs whose base is this PR's branch:
 gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.ref] | @tsv'
 ```
 
-The filter leaves out fork PRs: a fork branch named `main` must never make you push to `main`. For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Pick the checkout for each PR as step 2 says: the caller's worktree for that PR, or a new worktree.
+The filter leaves out fork PRs: a fork branch named `main` must never make you push to `main`. For each one, do steps 1 to 7 of this skill with `update`.
+
+The branch above still holds the old commits of the PR below. Step 1.7 finds the upstream that leaves them out. When you rebased the PR below in this run, use the head SHA that it had in its own step 1 as the **lower SHA** there. A run that starts again after a stop has no lower SHA, and still finds the upstream.
+
+Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Pick the checkout for each PR as step 2 says: the caller's worktree for that PR, or a new worktree.
 
 **Done when:** every open PR above this one is rebased, pushed and commented on, or has a recorded reason why not.
 
@@ -149,7 +165,10 @@ Show the user:
 - each PR you rebased: its new head SHA, its diff note, and its resolution table;
 - the reason for each semantic choice;
 - failures that also fail on the base;
-- each PR you could not rebase, with the reason.
+- each PR you could not rebase, with the reason;
+- each commit you dropped by date and title, with its SHA;
+- each chain of open PRs that is in no GitHub stack, with the command that links it;
+- each GitHub stack that has a new number, and each `KEPT`, `FAILED` or `UNKNOWN` line of the retarget, with what [`references/stack.md`](references/stack.md#retarget) says to tell the user.
 
 Remove each worktree you made with `git worktree remove <path>`. Keep it when a step failed, and give its path.
 
