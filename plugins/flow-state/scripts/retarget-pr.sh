@@ -83,7 +83,10 @@ link_again() {
 
 link_as_new_chains() {
   local report
-  report=$("$BASH" "$script_folder/link-prs-as-stack.sh" "$repo" "$@")
+  if ! report=$("$BASH" "$script_folder/link-prs-as-stack.sh" "$repo" "$@") || [[ -z $report ]]; then
+    echo "UNKNOWN $(as_refs "$@"): the link script gave no result"
+    return 1
+  fi
   echo "$report"
   ! grep -qE '^(FAILED|UNKNOWN) ' <<< "$report"
 }

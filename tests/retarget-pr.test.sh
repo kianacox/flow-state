@@ -331,6 +331,23 @@ output=$("$BASH" "$link_script" acme/web 8 9 2>&1)
 expect_report "STACK 20: #8 #9"
 expect_github "#8>main #9>b [8,9]"
 
+for broken_link_script in "exit 7" "exit 0"; do
+  start_scenario "a link script that reports nothing leaves the stack state unknown: $broken_link_script"
+  pull_request 7 a main
+  pull_request 8 b a
+  pull_request 9 c b
+  stack 3 7 8 9
+  mkdir -p "$sandbox/broken"
+  cp "$script" "$sandbox/broken/retarget-pr.sh"
+  echo "$broken_link_script" > "$sandbox/broken/link-prs-as-stack.sh"
+  output=$("$BASH" "$sandbox/broken/retarget-pr.sh" acme/web 8 main 2>&1)
+  exit_code=$?
+  expect_exit 2
+  expect_report "WAS STACK 3: #7 #8 #9
+BASE #8: main
+UNKNOWN #7 #8 #9: the link script gave no result"
+done
+
 for arguments in "" "acme/web 8" "acme 8 main" "acme/web #8 main" "acme/web 8 -x" "acme/web 8 x;id" "acme/web 8 main more"; do
   start_scenario "bad arguments are refused: $arguments"
   output=$("$BASH" "$script" $arguments 2>&1)
