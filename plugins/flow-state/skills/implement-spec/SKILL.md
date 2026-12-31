@@ -9,6 +9,8 @@ The slices' GitHub "blocked by" dependencies make them a **task graph**, not a l
 
 A **stack** is a chain of PRs where each PR's base is the branch of the PR below it. The bottom PR's base is the default branch. The **layout** maps the task graph onto bases: each slice's **base** is the branch directly below it. Each slice gets its own branch, its own review and its own PR, and its diff shows only its own work.
 
+A **GitHub stack** is GitHub's own link between the PRs of a stack. It must be one straight chain of at least two PRs. When its bottom PR merges, GitHub rebases the rest and points the next PR at the default branch.
+
 Run to the end with no stops. The user approved the slices in `flow-state:to-slices`; that was the only human stop. When something fails, start the skill that fixes it. Never merge.
 
 Communication to and from subagents should be sparse. Communicate primarily through **context pointers**: the spec issue, the slice issue, research notes, and previous commits. Don't duplicate information already available via pointers. The first line of every subagent brief is `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.`, with the path written out in full.
@@ -103,7 +105,23 @@ Then, in the slice worktree:
 
 Then re-check the frontier: a completed slice usually unblocks others. Start them immediately.
 
-Done when every slice from step 1 has an open PR on its base, and every **Fix its CI** has finished.
+**Link the stacks.** Do this once, after every slice from step 1 has an open PR on its base, every **Fix its CI** has finished and no cascade is left to run. Give the script the PR numbers of all those slices together, in any order:
+
+```sh
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/link-prs-as-stack.sh" {owner}/{repo} <pr number> <pr number> ...
+```
+
+It links the longest chain of each stack, from the bottom. On a repeated run it keeps a GitHub stack that is there, and adds the PRs that now follow its top PR. It prints one line for each result:
+
+- `STACK 12: #7 #8 #9`: these PRs are in GitHub stack 12, bottom to top.
+- `OUTSIDE #10: base <branch>`: the stack branches here, and this PR is not on the linked chain. Its base stays as it is.
+- `SINGLE #11: base <branch>`: this PR has no stack, so there is nothing to link.
+- `FAILED #7 #8: <reason>`: these PRs are not linked.
+- `SKIPPED #6: <reason>`: this PR is merged, closed or from a fork.
+
+When a line says `FAILED`, run the script once more, and keep the output of the last run. A failure never stops the run: go to the hand-off.
+
+Done when the script has run for the PRs of every slice from step 1.
 
 ### 5. Hand off
 
@@ -117,11 +135,18 @@ Check each PR's CI state fresh, then report to the user:
 - **Added dependencies.** Each dependency the join rule added.
 - **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.
 - **Existing bypasses.** Each suspect that **Fix its CI** found in the checks, with duplicates merged. No agent changed them.
-- **How to merge.** Merge a PR only after every PR it depends on has merged. Separate stacks merge in any order. Merge one PR at a time, bottom-up:
-  1. Merge the bottom PR.
-  2. If GitHub did not retarget each PR based on it onto the default branch, retarget it: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`.
-  3. If a PR shows conflicts after the merge, run `/flow-state:fixing-merge-conflicts` on it.
-  4. Repeat with the next PR.
+- **GitHub stacks.** From the output of **Link the stacks**: the PRs of each GitHub stack, bottom to top. Then each `OUTSIDE` PR with its base. For each `FAILED` line, give the reason and the steps to link the PRs by hand. When the reason is that the base is not the default branch, tell the user to retarget that PR first.
+  1. Open one of the PRs on GitHub. GitHub shows a banner on open PRs whose branches line up.
+  2. Select the banner, and check the PRs in the preview. It lists them from top to bottom.
+  3. Confirm.
+- **How to merge.** Say which of these ways fits each stack, in this order. An `OUTSIDE` PR is not in the GitHub stack below it, so way 2 fits it, after the PR below it has merged. A `SINGLE` PR merges on its own.
+  1. **GitHub stack:** merge bottom-up, one PR at a time. Or merge the top PR to land the whole stack.
+  2. **No GitHub stack, bottom-up:** merge the bottom PR. Before you merge the next one, make sure that its base is the default branch. If GitHub did not retarget it, do it yourself: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`. Without this, the PR shows as merged but its code never reaches the default branch.
+  3. **No GitHub stack, top-down:** merge each PR into the one below it, and the bottom one into the default branch last. The `Closes` lines work only for a merge into the default branch, so close the other slice issues by hand.
+
+  Always give this warning: merging the top PR lands the whole stack only when the PRs are in a GitHub stack. Without one, it merges into the branch below only.
+
+  Separate stacks merge in any order. If a PR shows conflicts after a merge, run `/flow-state:fixing-merge-conflicts` on it.
 - **After this run.** The built-in Auto-fix feature handles later CI events on these PRs when it is on. It needs the Claude GitHub App on the repo. Fix conflicts that appear after merges with `/flow-state:fixing-merge-conflicts`.
 - Changing a lower PR ripples into every PR above it, so tell reviewers before doing it.
 
