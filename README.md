@@ -213,7 +213,7 @@ Claude starts these skills when they fit the task. To start one yourself, type `
 
 | Skill | What it does | Needs |
 |---|---|---|
-| `setting-up-repo` | Makes a repo ready for agents, in any stack. It holds no tool picks: it reads what the repo uses, proposes the rest, and you decide in the interview. For a new repo, it builds a minimal project from your answers, uses lefthook for the git hooks, and creates the GitHub repo. For an existing repo, it keeps your tools, shows a gap table, waits for your approval, and opens one PR. It adds git hooks, Conventional Commits, CI, `AGENTS.md`, coding standards, a cloud-session install that runs the command you agreed, git guardrails and a branch ruleset | Admin rights on the repo, for the ruleset and the workflow token setting |
+| `setting-up-repo` | Makes a repo ready for agents, in any stack. It holds no tool picks: it reads what the repo uses, proposes the rest, and you decide in the interview. For a new repo, it builds a minimal project from your answers, uses lefthook for the git hooks, and creates the GitHub repo. For an existing repo, it keeps your tools, shows a gap table, waits for your approval, and opens one PR. It adds git hooks, Conventional Commits, CI, `AGENTS.md`, coding standards, a cloud-session install that runs the command you agreed, git guardrails and a branch ruleset. It also offers to turn on "Automatically delete head branches" | Admin rights on the repo, for the ruleset, the workflow token setting and the head branch setting. Without them, it reports the settings and goes on |
 
 ### Plan
 

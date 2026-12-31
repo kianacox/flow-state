@@ -124,3 +124,33 @@ gh api -X PUT repos/<repo>/actions/permissions/workflow -f default_workflow_perm
 ```
 
 Confirm with `gh api repos/<repo>/actions/permissions/workflow --jq .default_workflow_permissions`. A workflow that needs more asks for it in its own `permissions:` block.
+
+## Head branch deletion
+
+The repo setting "Automatically delete head branches" deletes a PR's branch after the PR is merged. GitHub then [points each open PR based on that branch](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request) at the merged PR's base. This helps you merge a stack from the bottom up when it is not a GitHub stack. A branch protection rule or ruleset can stop the deletion, so check the base of the next PR before you merge it.
+
+Read the setting and your rights:
+
+```sh
+gh api repos/<repo> --jq '{admin: .permissions.admin, delete_branch_on_merge}'
+```
+
+| Result | Checklist item 15 |
+|---|---|
+| `delete_branch_on_merge` is `true` | `ok` |
+| `admin` is `true`, `delete_branch_on_merge` is `false` | `missing`. This is a gap: offer it |
+| Anything else, or the call fails | `unknown`. Not a gap: do not offer it. Report the value GitHub gave, or "not visible", and the manual step below. Continue |
+
+On the new path, the GitHub repo may not exist yet. Offer the setting in topic 9, and read it after the repo is created.
+
+Offer it in interview topic 9. Tell the user that it applies to every PR in the repo, also those flow-state did not make. Apply it only when item 15 is a gap and the user said yes to it. After a no, or no answer, change nothing, and report the item as declined.
+
+```sh
+gh api -X PATCH repos/<repo> -F delete_branch_on_merge=true --jq .delete_branch_on_merge
+```
+
+Confirm with a new read: `gh api repos/<repo> --jq .delete_branch_on_merge` gives `true`.
+
+When the change fails, the setting stays as it was. This does not stop the run: report the setting, the reason in the message and the manual step, and go on with the next step. A 403 or 404 from GitHub means that you have no admin rights. In a Claude Code cloud session, the proxy can refuse the change also for an admin ("Repository settings writes are not permitted through this proxy"). Do not look for a way round it.
+
+**Manual step**, for a repo admin: Settings > General > Pull Requests > "Automatically delete head branches".

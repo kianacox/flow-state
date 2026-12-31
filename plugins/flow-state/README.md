@@ -64,6 +64,7 @@ These rules lower the risk of prompt injection. They cannot remove it. Protect y
 - **Claude Code hooks** in `.claude/settings.json`. A `SessionStart` hook runs the install commands you agreed, in cloud sessions only. A `PreToolUse` hook blocks common dangerous git commands. It catches accidents and is not a security boundary.
 - **A branch ruleset** on the default branch.
 - **Workflow permissions:** the default token becomes read-only, and workflows can no longer approve pull requests.
+- **"Automatically delete head branches"** is turned on. GitHub then deletes a pull request's branch after the merge, and points the next pull request at the right base.
 - **A new GitHub repo**, when you start a new project.
 
 ## Licence
