@@ -72,19 +72,19 @@ Each slice gets one **slice worktree** at `<repo>/../<repo name>-<slice branch>`
 
 Run this pipeline for each slice:
 
-**Build it.** An **implementer subagent** calls the Skill tool with `flow-state:tdd` to build the slice in its slice worktree. Its brief names the slice issue and the spec issue. It commits to the slice branch, and it neither pushes nor opens a PR.
+**Build it.** An **implementer subagent** calls the Skill tool with `flow-state:tdd` to build the slice in its slice worktree. Its brief names the slice issue and the spec issue. It commits to the slice branch, and it neither pushes nor opens a PR. It reports each spec gap, as `WORKER.md` says. A spec gap does not stop the run.
 
 **Sweep its comments.** Once the implementer reports done, a **comment sweep subagent** deletes the slice's code comments with the brief in [references/comment-sweep.md](references/comment-sweep.md).
 
 **Review it.** Once the comment sweep reports done, a **new** review subagent calls the Skill tool with `flow-state:code-review` in the slice worktree, with the slice's base as the fixed point: the dependency's branch, or `origin/<default branch>`.
 
-**Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits.
+**Fix the review.** A single **implementer subagent** in the slice worktree fixes everything the review raised and every symbol the comment sweep flagged, and commits. For a finding under the review's `## Conflicts`, it does what the entry says. It reports each unmet item and each spec gap.
 
 **Review a changed slice again.** Before you open each PR, read the spec again with the script. When a new `## Spec update` changes a slice that is already built, do **Review it** and **Fix the review** again for that slice. Do it before **Open its PR**, or before the next push, if its PR is open.
 
 **Rebase it onto its base.** Wait until the slice's base has an open PR, unless the base is the default branch. Separate stacks never wait for each other. Then an **implementer subagent** in the slice worktree rebases the slice branch onto the current tip of its base (`origin/<default branch>` after a fresh `git fetch`, or the base branch). It calls the Skill tool with `flow-state:fixing-merge-conflicts` in its **No PR yet** mode, which resolves the conflicts and verifies but pushes nothing.
 
-**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, and the test results from the implementer reports. It gives back a body file path and a PR title. Write the title to a file too.
+**Open its PR.** Call the Skill tool with `flow-state:pr` on its **Body only** path. Give it the slice issue, the spec issue, the base branch, for a stacked slice the PR it is stacked on, the test results from the implementer reports, and every unmet item and spec gap from them. It gives back a body file path and a PR title. Write the title to a file too.
 
 When it reports a changed check that no spec line requires, do not push. An **implementer subagent** in the slice worktree undoes that change, fixes the cause or leaves the check red, and commits. Then write the body again, until it reports none.
 
@@ -111,6 +111,7 @@ Check each PR's CI state fresh, then report to the user:
 
 - **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`, what was tried and why it is stuck. Name each skipped check, for example "green, 2 skipped: docs, e2e". Show where a stack branches at a fan-out.
 - **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
+- **Spec gaps and unmet items.** For each PR, each spec line that was not built as written, with what was built instead and why. Then each standard or spec line that lost a review conflict, with the rule that settled it. The user decides whether to change the spec or the standard.
 - **Repo commands.** Each of the repo's own commands you used in place of a flow-state skill.
 - **Skipped text.** Each `SKIPPED COMMENT` line from the script, with its author and link.
 - **Added dependencies.** Each dependency the join rule added.

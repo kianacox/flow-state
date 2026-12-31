@@ -14,7 +14,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it. Read each issue with 
 
 Pick the path first:
 
-- **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). The caller gives the slice issue, the spec issue, the base branch, the PR it is stacked on when there is one, and the test results. Read the slice issue for its **User sees**, **Depends on** and **Rollback** sections. Write the body to a file in your scratchpad. Give back its path and a PR title: a conventional commit drawn from the commits and the slice title. Leave the push and the PR to the caller.
+- **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). The caller gives the slice issue, the spec issue, the base branch, the PR it is stacked on when there is one, the test results, and each unmet item and spec gap. Read the slice issue for its **User sees**, **Depends on** and **Rollback** sections. Write the body to a file in your scratchpad. Give back its path and a PR title: a conventional commit drawn from the commits and the slice title. Leave the push and the PR to the caller.
 - **Open it**: anyone else, for example `/flow-state:pr 14` on a branch. Follow [`references/open-pr.md`](references/open-pr.md). It pushes the branch, writes the body with this file, and creates or updates the PR over the REST API.
 
 Use this template for the PR body:
@@ -45,6 +45,8 @@ Part of #12
 **Blast Radius:** <one-word description>
 
 <optional: potential ramifications of merge>
+
+<optional: one line for each unmet item and spec gap>
 
 ## QA plan
 
@@ -223,6 +225,14 @@ List each check that this PR changes, loosens or removes: a test, a CI job, a li
 When no line requires it, write `No spec line requires this.` in place of the quote, and tell the caller or the user: it can be a bypass, as `${CLAUDE_PLUGIN_ROOT}/WORKER.md` defines it.
 
 `flow-state:fixing-ci` adds a `**Base CI fix:**` line here when it fixes a failure from the base in this PR, and a `**Changed check:**` line when its fix changes a check. When you change the body of an open PR, keep every such line.
+
+List each **unmet item** (the standard or spec line that lost a `flow-state:code-review` conflict) and each **spec gap** (a spec line that was not built as written). Take them from the caller, or from the review and build reports you hold. Leave the lines out when there are none:
+
+- `**Unmet standard:** "<quote>" (<file>). <The rule that settled it, and what the code does instead>.`
+- `**Unmet spec line:** "<quote>" (#<issue>). <The rule that settled it, and what the code does instead>.`
+- `**Spec gap:** "<quote>" (#<issue>). <What was built instead, and why>.`
+
+When you change the body of an open PR, keep every such line that is still true of the diff.
 
 ### QA plan
 

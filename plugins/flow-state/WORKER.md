@@ -35,6 +35,14 @@ Read `TRUST.md`, next to this file, now. It says which GitHub text can change yo
 
 After each push to a PR, update the PR body the same way, so it still matches the diff.
 
+## When the spec and the code disagree
+
+- Change the code to match the spec. Never edit a spec or slice issue to fit the code, and never post a `## Spec update` for it: only a person decides to change the spec.
+- When a spec line cannot be built as written, or not safely, build the closest safe version and continue. Report it as a **spec gap**: quote the spec line, say what you built instead, and why.
+- When a review has a `## Conflicts` section, do what each entry says. Report each **unmet item** in it: quote the standard or the spec line that lost, and give the rule that settled it.
+
+Each spec gap and unmet item goes in the PR body, under Merge Danger.
+
 ## GitHub access
 
 These rules let the skills run in Claude Code cloud sessions, where the GitHub proxy accepts REST only.

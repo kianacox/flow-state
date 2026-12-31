@@ -121,14 +121,33 @@ Reviewers report findings the code does not support. Before the user sees a find
 
 - `Read ${CLAUDE_PLUGIN_ROOT}/WORKER.md before anything else.` as the first line, with the path written out in full.
 - Both diff commands, and every finding from both reports with its axis, `file:line` and proof level.
-- The spec and slice text as the script printed them, or "no spec".
-- The brief: "Check each finding against the code in the diff. Read the cited lines and trace what the finding claims. When a finding depends on a spec or slice line, read that line too. A changed check is a bypass unless a line requires that change. Return each finding as confirmed, with its new proof level and the evidence, or dropped, with one line on what the code shows instead. Confirm only what the code shows. Under 400 words."
+- The text that findings and conflicts are judged against: the `git show <fixed-point>:<file>` command of each standards source, and the spec, its `## Spec update` comments and the slice as the script printed them, or "no spec".
+- The brief: "Check each finding against the code in the diff. Read the cited lines and trace what the finding claims. When a finding depends on a spec or slice line, read that line too. A changed check is a bypass unless a line requires that change. Return each finding as confirmed, with its new proof level and the evidence, or dropped, with one line on what the code shows instead. Confirm only what the code shows. Then return each **conflict** between the axes: two confirmed findings, one from each axis, that cannot both be fixed; or one confirmed finding whose fix would break a standard or a spec line that the code meets now. For each, quote the standard with its file, quote the spec or slice line, and say whether one change can meet both. Under 400 words."
 
 Done when every finding is confirmed or dropped. Keep the confirmed findings, with their proof levels, and count the dropped ones per axis.
+
+With no Spec axis there are no conflicts: leave out the conflict part of the brief.
 
 ### 6. Aggregate
 
 Present the confirmed findings under `## Standards` and `## Spec` headings, verbatim or lightly cleaned. Do **not** merge or rerank findings, because the two axes are deliberately separate (see _Why two axes_).
+
+When the fact-checker returned conflicts, add a `## Conflicts` section after the two. Leave it out when there are none. Each finding in it also stays under its own axis. Settle each conflict with the first rule that fits:
+
+1. **Meet both.** One change meets the standard and the spec line. Say what it is. Nothing is unmet.
+2. **The standard wins**, when it protects security or prevents data loss. The spec line is unmet.
+3. **The spec wins** in every other case. The standard is unmet.
+
+Do not ask the user to choose: they see each unmet item in the PR and can disagree there. Write each conflict like this:
+
+```markdown
+- **<short name>** (`file:line`)
+  - Standard: "<quote>" (`<file>`)
+  - Spec: "<quote>" (#<issue>)
+  - Settled by: <Meet both | The standard wins | The spec wins>. <the reason, in one line>
+  - Do: <what to change in the code, or "keep the code as it is">
+  - Unmet: <none | the standard or the spec line that lost>. <"List it under Merge Danger.", when there is one>
+```
 
 End with a one-line summary: confirmed findings per axis, findings the fact-check dropped per axis, and the worst issue _within each axis_ (if any). Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
