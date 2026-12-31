@@ -99,7 +99,7 @@ flowchart TD
     tdd["tdd"] --> sweep["comment sweep"] --> review["code-review<br/>+ fact-checker"] --> fix["fix the review"] --> pr["pr + qa-plan"] --> ci["fixing-ci<br/>in the background"]
   end
   impl --> stack(["stacked PRs, CI green"])
-  stack --> merge(["you review and merge, bottom-up"])
+  stack --> merge(["you review and merge"])
   subgraph later["After the run"]
     autofix["Auto-fix<br/>later CI events"]
     fmc["/fixing-merge-conflicts<br/>after merges"]
@@ -125,7 +125,7 @@ Branch names follow `<spec#>-<slice#>-<slug>`. For example, `12-14-add-filter` i
 flow-state never merges. Then you:
 
 1. Review the PRs.
-2. Merge each PR after the PRs it depends on. In a stack, merge bottom-up. If GitHub does not retarget the next PR onto the default branch, retarget it.
+2. Merge the PRs in one of the ways in [Merging a stack](#merging-a-stack). Read that section first: a PR can show as merged while its code never reached the default branch.
 3. After a merge, run `/flow-state:fixing-merge-conflicts` on a PR that shows conflicts.
 
 Later CI failures go to Claude Code's built-in **Auto-fix** feature. Auto-fix needs the [Claude GitHub App](https://github.com/apps/claude) on the repo.
@@ -147,6 +147,88 @@ The PR lists the standard or the spec line that lost under Merge Danger.
 **The spec cannot be built.** The agent builds the closest safe version, and the run continues. The gap is in the PR, under Merge Danger.
 
 `implement-spec` repeats each gap and each unmet line in its final report. Then you can change the spec, change the standard, or keep the result.
+
+## Merging a stack
+
+"Merged" on GitHub means merged into the PR's **base branch**. In a stack, that is often the branch of the PR below, not the default branch.
+
+A **GitHub stack** is a set of PRs that are linked on GitHub, not only based on each other. When a PR is in one, its merge box shows a map of the stack. Check this before you merge:
+
+> [!WARNING]
+> Merging the top PR does two different things. In a GitHub stack, it lands **the whole stack**. Without one, it merges **into the branch below only**.
+
+Use the first way that fits. The examples have three PRs: #1 is based on `main`, #2 on the branch of #1, and #3 on the branch of #2.
+
+### 1. With a GitHub stack
+
+This is the safest way, because GitHub moves the PRs for you. If your PRs are not linked, [link them](#link-prs-that-are-already-open) first.
+
+- **One at a time:** merge #1. GitHub rebases the rest and points #2 at `main`. Then merge #2, then #3.
+- **All at once:** merge #3. #1 and #2 land with it. Merging #2 lands #1 and #2, and leaves #3 open.
+
+### 2. Without a GitHub stack, bottom-up
+
+1. Merge #1 into `main`.
+2. **Before you merge #2, change its base to `main`.** Select **Edit** next to the PR title, then pick `main` as the base. Do the same for every other PR based on the branch of #1. GitHub does this itself when the branch of #1 is deleted, but check the base each time.
+3. If #2 shows conflicts, or commits from #1, run `/flow-state:fixing-merge-conflicts` on it.
+4. Merge #2. Repeat from step 2 for #3.
+
+If you skip step 2, #2 goes into a branch that is already merged. It shows as merged, but its code is not in `main`.
+
+### 3. Without a GitHub stack, top-down
+
+Use this to land the stack as one combined change.
+
+1. Merge #3 into the branch of #2.
+2. Merge #2 into the branch of #1.
+3. Merge #1 into `main` last. Nothing is in `main` until you do.
+4. Close the slice issues of #2 and #3 by hand. A `Closes` line takes effect only when its PR merges into the default branch, so only the issue of #1 closes itself.
+
+### Link PRs that are already open
+
+This works for any open PRs in one repo, also PRs that flow-state did not make. Each PR's base must be the branch of the PR below it, in one straight line. PRs from forks cannot be linked.
+
+1. Open one of the PRs on GitHub. A banner offers to turn the PRs into a stack.
+2. Select the banner. It shows the PRs in order, from top to bottom.
+3. Check the order, and confirm. Each PR now shows the stack map.
+
+When two PRs are based on the same branch, only one of them can be in the stack. Merge the other one [bottom-up without a GitHub stack](#2-without-a-github-stack-bottom-up).
+
+### Check that a merged PR reached the default branch
+
+Run this in a clone of the repo, with git 2.38 or later. Replace `5` with the PR number, and `main` with your default branch in all three places:
+
+```sh
+git fetch origin main && git fetch origin pull/5/head &&
+  if tree=$(git merge-tree --write-tree origin/main FETCH_HEAD); then
+    git diff --stat origin/main "$tree"
+  else
+    echo "$tree"; false
+  fi || echo "Cannot tell"
+```
+
+It tries the merge in memory, and changes no branch or file of yours.
+
+| Result | Meaning |
+|---|---|
+| No file list | The PR's changes are in `main` |
+| A file list | These changes are missing. The list includes missing changes from the PRs below it |
+| `Cannot tell` | A command failed, or the PR conflicts with `main`. Read the message above it, and compare the PR with `main` by hand |
+
+The check compares content, so it also works after a squash or a rebase merge. When someone changed the same lines in `main` after a squash or a rebase, it can say `Cannot tell` or list files that did land.
+
+### Recover missing commits
+
+1. On the merged PR, find the branch it was merged into. That branch holds the missing commits.
+2. Open a new PR from that branch into the default branch. If the branch was deleted, make a new one from the merged PR, and use that:
+   ```sh
+   git fetch origin pull/5/head && git push origin FETCH_HEAD:refs/heads/recover-5
+   ```
+3. Copy the `Closes` lines of the lost PRs into the new PR, so that their issues close.
+4. If the new PR shows conflicts, run `/flow-state:fixing-merge-conflicts` on it.
+5. Merge it, and run the check again for each lost PR.
+
+This happened in this repo: [#4](https://github.com/kianacox/flow-state/pull/4) and [#5](https://github.com/kianacox/flow-state/pull/5) showed as merged, but their code was not in `main`. [#6](https://github.com/kianacox/flow-state/pull/6) landed it.
 
 ## No silenced checks
 
