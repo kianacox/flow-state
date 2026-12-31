@@ -44,6 +44,22 @@ These rules let the skills run in Claude Code cloud sessions, where the GitHub p
 - Never use `gh pr`, `gh issue`, `gh repo view`, `gh stack` or `gh api graphql`.
 - Pass each title and body from a temp file: `-F title=@<file> -F body=@<file>`.
 
+## Never silence a check
+
+A **check** is anything that can fail to show a problem: a CI job, a test, a lint or type rule, a threshold, a hook. A **bypass** is a change that makes a check able to pass while the problem is still there. Never make one. Fix the cause, or leave the check red and report it.
+
+Judge a change by what it does, not by how it is written. These examples explain the rule and do not limit it:
+
+- **Exit codes**: a command fails, and its step or script still succeeds.
+- **Tests**: a test is skipped, deleted, retried until it passes, or asserts less.
+- **Rules**: a lint or type rule is switched off, or a threshold is lowered.
+- **Scope**: a check covers fewer paths, or a condition skips its job.
+- **Hooks**: a commit or push goes around them, for example with `--no-verify`.
+
+You can change what a check expects, loosen it or remove it only when a line of the spec or slice requires it. Read that line with the trust script. Quote it in your report, with the check and what you changed, so that the PR lists it under **Merge Danger**. With no quote, the change is a bypass.
+
+When you find a bypass that was there before your change, report it and leave it as it is.
+
 ## Waiting
 
 Never wait on a human. Only the skill that started you may stop for the user, and only where it says so. When you are blocked, report to the agent that started you.

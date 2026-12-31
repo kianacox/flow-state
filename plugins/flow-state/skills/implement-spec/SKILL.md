@@ -89,7 +89,7 @@ Run this pipeline for each slice:
 1. `git push -u origin <slice branch>`
 2. `gh api repos/{owner}/{repo}/pulls -F title=@<title file> -f head=<slice branch> -f base=<base> -F body=@<body file> --jq .number`
 
-**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type. CI never blocks the frontier: slices that depend on this one start without waiting.
+**Fix its CI.** Once the PR is open, a **background** implementer subagent calls the Skill tool with `flow-state:fixing-ci` on the PR, in the slice worktree. `fixing-ci` waits for CI to finish and fixes the checks that fail. It fixes failures caused by the base too, in the lowest open PR of the stack. It runs until the checks are green, or until only failures it cannot fix are left. The subagent skips the offer to apply the prevention recommendations and returns them to you, with every failure left and its type, the skipped checks and the existing bypasses it found. When it reports a fix as "not checked, not pushed", it could not start a checker: start the checker yourself with the prompt it gives back, and send the verdict to an implementer subagent that continues `fixing-ci` from there. CI never blocks the frontier: slices that depend on this one start without waiting.
 
 **Cascade changes.** When a branch that already has an open PR changes, every branch stacked above it must move onto its new tip. This includes a push from **Fix its CI**. A base fix needs no cascade from you: `fixing-ci` cascades it itself.
 
@@ -105,12 +105,13 @@ Done when every slice from step 1 has an open PR on its base, and every **Fix it
 
 Check each PR's CI state fresh, then report to the user:
 
-- **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`. Show where a stack branches at a fan-out.
+- **Stacks.** Each stack in order from the bottom, with each PR's number, its base branch and its CI state: green, or each failure left with its type from `fixing-ci`, what was tried and why it is stuck. Name each skipped check, for example "green, 2 skipped: docs, e2e". Show where a stack branches at a fan-out.
 - **Left out.** Each slice blocked by an open issue outside this spec, with its blocker.
 - **Repo commands.** Each of the repo's own commands you used in place of a flow-state skill.
 - **Skipped text.** Each `SKIPPED COMMENT` line from the script, with its author and link.
 - **Added dependencies.** Each dependency the join rule added.
 - **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.
+- **Existing bypasses.** Each suspect that **Fix its CI** found in the checks, with duplicates merged. No agent changed them.
 - **How to merge.** Merge a PR only after every PR it depends on has merged. Separate stacks merge in any order. Merge one PR at a time, bottom-up:
   1. Merge the bottom PR.
   2. If GitHub did not retarget each PR based on it onto the default branch, retarget it: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`.

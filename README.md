@@ -40,7 +40,7 @@ The full attributions are in [Credits](#credits).
 2. Get a review from a fresh agent, against your coding standards and the spec.
 3. Get that review fact-checked by a second fresh agent, then fix what is left.
 4. Open a PR with evidence, the merge danger and a short QA plan.
-5. Watch CI and fix the checks that fail. They report any failure that they cannot fix.
+5. Watch CI and fix the checks that fail. A fresh agent checks each fix before the push. They report any failure that they cannot fix, and [never hide one](#no-silenced-checks).
 
 **You review and merge.** flow-state never merges.
 
@@ -117,7 +117,7 @@ flowchart TD
    3. A new subagent reviews it with `code-review`. A fact-checker confirms or drops each finding.
    4. One implementer fixes what the review found.
    5. `pr` writes the body. The skill pushes the branch and opens the PR.
-   6. A background subagent runs `fixing-ci` until the checks are green.
+   6. A background subagent runs `fixing-ci` until the checks are green, or until only failures with no honest fix are left.
 5. **Stacked PRs.** Each slice PR targets the branch of the slice it depends on. A slice with no dependency targets the default branch. When a lower branch changes, `fixing-merge-conflicts` rebases every PR above it.
 
 Branch names follow `<spec#>-<slice#>-<slug>`. For example, `12-14-add-filter` is slice `#14` of spec `#12`. The skills read the spec and slice numbers from the branch name.
@@ -129,6 +129,19 @@ flow-state never merges. Then you:
 3. After a merge, run `/flow-state:fixing-merge-conflicts` on a PR that shows conflicts.
 
 Later CI failures go to Claude Code's built-in **Auto-fix** feature. Auto-fix needs the [Claude GitHub App](https://github.com/apps/claude) on the repo.
+
+## No silenced checks
+
+Green CI must mean that the code works. A **bypass** is a change that lets a check pass while the problem is still there: `npm test || true`, a skipped test, a lint rule switched off, a lower threshold. flow-state agents are told never to make one.
+
+- **A fresh agent judges each CI fix** before the push: is the problem fixed, or hidden? It sees the diff and the original failure, but not the reasoning of the agent that made the fix. Fixes in a lower PR of the stack get the same check.
+- **A hidden problem is not pushed.** The agent gets one more try. After a second "hidden", CI stays red, and the report says what was tried and why it is stuck.
+- **`code-review` reports a bypass as a hard violation**, also in a repo with no documented standards and no spec.
+- **A check changes only when the spec says so.** The PR lists each changed or removed check under Merge Danger, with the spec line that requires it.
+- **Skipped checks are named**, for example "green, 2 skipped: docs, e2e". They do not fail the PR.
+- **Bypasses that were already there** are reported and not changed, because some are intended.
+
+Agents follow these rules as instructions. They lower the risk, and cannot remove it.
 
 ## Other ways to install
 
@@ -200,15 +213,15 @@ Claude starts these skills when they fit the task. To start one yourself, type `
 |---|---|---|
 | `implement-spec` | Builds each slice as its own PR in parallel worktrees, stacks the PRs by base branch, and fixes each PR's CI. Never merges | A spec with slice sub-issues from `to-slices` |
 | `tdd` | Red → green loop at the agreed seams | |
-| `code-review` | Reviews the diff on two axes: the repo's coding standards, and the slice and spec issues. A fact-checker confirms or drops each finding | A spec, for the Spec axis. Without one, only the Standards axis runs |
+| `code-review` | Reviews the diff on two axes: the repo's coding standards, and the slice and spec issues. It always looks for [bypasses](#no-silenced-checks). A fact-checker confirms or drops each finding | A spec, for the Spec axis. Without one, only the Standards axis runs |
 
 ### Ship
 
 | Skill | What it does | Needs |
 |---|---|---|
-| `pr` | Writes the PR body: issue lines, base line, summary, evidence, merge danger and QA plan. Run `/flow-state:pr [slice#]` on any branch to push it and open or update its PR | |
+| `pr` | Writes the PR body: issue lines, base line, summary, evidence, merge danger with each changed check, and QA plan. Run `/flow-state:pr [slice#]` on any branch to push it and open or update its PR | |
 | `qa-plan` | Writes a short QA plan: at most 5 cases, or `No QA needed: <reason>` | |
-| `fixing-ci` | Watches the PR's checks, fixes the ones that fail in one commit, and recommends guards. Fixes failures from the base in the lowest PR of the stack | GitHub Actions, to read failed logs. Other checks are reported, not fixed |
+| `fixing-ci` | Watches the PR's checks, fixes the ones that fail in one commit, and recommends guards. A fresh agent judges each fix before the push. Names skipped checks, and reports bypasses that were already there. Fixes failures from the base in the lowest PR of the stack | GitHub Actions, to read failed logs. Other checks are reported, not fixed |
 | `fixing-merge-conflicts` | Rebases the PR onto its base, resolves conflicts by the spec's intent, verifies, force-pushes with a lease, and comments a resolution table. Continues up the stack | |
 
 ### Bugs
@@ -245,6 +258,7 @@ Read <plugin root>/WORKER.md before anything else.
 - **Which skill to use** for each job. Your repo's own command comes first. When there is none: `tdd` to build, `code-review` to review, `pr` for PR bodies, `fixing-ci`, `fixing-merge-conflicts` and `fixing-bugs`.
 - **How to call GitHub**: `gh api` REST only.
 - **What to trust**: only people with write access can change the work. The rules are in [`TRUST.md`](plugins/flow-state/TRUST.md).
+- **Never to silence a check**: fix the cause, or leave the check red and report it. See [No silenced checks](#no-silenced-checks).
 - **Never to wait on a human**: only the skill that started it may stop for you.
 - **Proof levels**: each claim in a report says how far it was proven, from Said to Reproduced.
 - **Code comments**: names, types and structure explain the code. A comment is only for an external constraint.

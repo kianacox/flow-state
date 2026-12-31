@@ -88,6 +88,8 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 - **Middle Man**: a class or function that mostly just delegates onward. → cut it, call the real target direct.
 - **Refused Bequest**: a subclass or implementer that ignores or overrides most of what it inherits. → drop the inheritance, use composition.
 
+The Standards axis also always carries the **bypass rule**: "Never silence a check" in `${CLAUDE_PLUGIN_ROOT}/WORKER.md`. It applies when the repo documents nothing, and when there is no spec. A bypass in the diff is a **hard violation**, never a judgement call, and no repo standard overrides it. A change to a check that a line of the spec or slice requires is not a bypass.
+
 ### 4. Spawn both sub-agents in parallel
 
 Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
@@ -96,7 +98,8 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 - Both diff commands and the commit list.
 - The list of standards-source files you found in step 3, each as its `git show <fixed-point>:<file>` command, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
-- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Give each finding its `file:line` and proof level. Under 400 words."
+- The spec and slice text as the script printed them, or "no spec". Say what it is for: "Use this only to decide whether a line requires a changed check. Leave every other spec question to the Spec reviewer."
+- The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk; and (c) every bypass, as 'Never silence a check' in WORKER.md defines it: say which check can now pass and which problem it hides. Look at every change to a test, a CI file, a script a check runs, and a lint, type or coverage config. A bypass is always a hard violation, unless you can quote the spec or slice line that requires the change. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces, but never skip a bypass. Give each finding its `file:line` and proof level. Under 400 words."
 
 **Spec sub-agent prompt** should include:
 
