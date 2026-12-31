@@ -99,7 +99,7 @@ flowchart TD
     tdd["tdd"] --> sweep["comment sweep"] --> review["code-review<br/>+ fact-checker"] --> fix["fix the review"] --> pr["pr + qa-plan"] --> ci["fixing-ci<br/>in the background"]
   end
   impl --> stack(["stacked PRs, CI green"])
-  stack --> merge(["you review and merge, bottom-up"])
+  stack --> merge(["you review and merge"])
   subgraph later["After the run"]
     autofix["Auto-fix<br/>later CI events"]
     fmc["/fixing-merge-conflicts<br/>after merges"]
@@ -125,7 +125,7 @@ Branch names follow `<spec#>-<slice#>-<slug>`. For example, `12-14-add-filter` i
 flow-state never merges. Then you:
 
 1. Review the PRs.
-2. Merge each PR after the PRs it depends on, in one of the ways in [Merging a stack](#merging-a-stack). Read it first: a PR can show as merged while its code never reached the default branch.
+2. Merge the PRs in one of the ways in [Merging a stack](#merging-a-stack). Read that section first: a PR can show as merged while its code never reached the default branch.
 3. After a merge, run `/flow-state:fixing-merge-conflicts` on a PR that shows conflicts.
 
 Later CI failures go to Claude Code's built-in **Auto-fix** feature. Auto-fix needs the [Claude GitHub App](https://github.com/apps/claude) on the repo.
@@ -200,8 +200,11 @@ Run this in a clone of the repo, with git 2.38 or later. Replace `5` with the PR
 
 ```sh
 git fetch origin main && git fetch origin pull/5/head &&
-  tree=$(git merge-tree --write-tree origin/main FETCH_HEAD) &&
-  git diff --stat origin/main "$tree" || echo "Cannot tell"
+  if tree=$(git merge-tree --write-tree origin/main FETCH_HEAD); then
+    git diff --stat origin/main "$tree"
+  else
+    echo "$tree"; false
+  fi || echo "Cannot tell"
 ```
 
 It tries the merge in memory, and changes no branch or file of yours.
