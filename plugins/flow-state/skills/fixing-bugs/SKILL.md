@@ -113,7 +113,7 @@ Find why the bug got in: a missing test, a weak type, an unclear API, an unteste
 Do this step only when steps 3 to 5 fixed the root cause in this session. Otherwise go to step 7.
 
 1. Commit the fix, the regression test, the sweep fixes and the guard on the branch.
-2. Call `flow-state:pr` and take its "Open it" path, with `<base>` as the base branch. It pushes the branch, writes the body and creates the PR over REST. If the bug has a GitHub issue, give it the issue number for the `Closes #` line.
+2. When the repo has its own skill or command that opens a PR, use it. Otherwise call `flow-state:pr` and take its "Open it" path, with `<base>` as the base branch. It pushes the branch, writes the body and creates the PR over REST. If the bug has a GitHub issue, give it the issue number for the `Closes #` line.
 3. Remove the worktree: `git worktree remove ../<repo>-fix-<short-bug-slug>`. The branch stays, pushed.
 
 **Done when:** you show the PR URL and the worktree is removed.

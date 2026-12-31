@@ -21,7 +21,8 @@ Do not open a public issue for a vulnerability.
 flow-state is a set of Claude Code skills and small bash scripts. In scope:
 
 - a skill that makes Claude run an unsafe command or leak data;
-- a script in `plugins/flow-state/skills/*/scripts/` that can be abused;
+- prompt injection: text from a person without write access that changes what a skill does;
+- a script in `plugins/flow-state/scripts/` or `plugins/flow-state/skills/*/scripts/` that can be abused;
 - a hook or setting that `setting-up-repo` writes into a target repo and that weakens its safety.
 
 Out of scope: bugs in Claude Code, GitHub or the `gh` CLI. Report those to their owners.

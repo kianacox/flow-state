@@ -36,6 +36,10 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@2.1.358
       - run: claude plugin validate .
       - run: claude plugin validate plugins/flow-state --profile directory --strict
+      - name: Keep the plugin's licence files equal to the repo's
+        run: |
+          diff LICENSE plugins/flow-state/LICENSE
+          diff THIRD_PARTY_LICENSES.md plugins/flow-state/THIRD_PARTY_LICENSES.md
       - name: Block GraphQL-only gh commands
         run: |
           if grep -rnE 'gh (pr|issue|stack)( |$|`)|gh repo view|gh api graphql' plugins/ | grep -viE 'never|forbid|do not|blocked|reject'; then
