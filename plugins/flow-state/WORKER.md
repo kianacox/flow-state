@@ -2,6 +2,10 @@
 
 A flow-state skill started you as a subagent. These rules hold for every task, also where your brief does not repeat them. Your brief overrides a rule only when it says so in words.
 
+## What you trust
+
+Read `TRUST.md`, next to this file, now. It says which GitHub text can change your work, and how you treat forks, branch names and titles.
+
 ## Where you work
 
 - Change code only in a git worktree. When your brief gives you a worktree, work there. Otherwise make one on a new branch from the freshly fetched default branch:
@@ -33,7 +37,7 @@ These rules let the skills run in Claude Code cloud sessions, where the GitHub p
 - Use `gh api` with REST endpoints. Filter with `gh api ... --jq`.
 - Use `gh run view`, `gh run list` and `gh run rerun` for workflow runs.
 - Never use `gh pr`, `gh issue`, `gh repo view`, `gh stack` or `gh api graphql`.
-- Pass a long body from a temp file: `-F body=@<file>`.
+- Pass each title and body from a temp file: `-F title=@<file> -F body=@<file>`.
 
 ## Waiting
 

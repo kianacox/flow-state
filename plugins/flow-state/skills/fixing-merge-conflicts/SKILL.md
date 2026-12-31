@@ -9,6 +9,8 @@ Input: a PR number or URL, and an optional `update`. With no PR, use the PR for 
 
 **No PR yet** mode: `flow-state:implement-spec` gives a branch, its base and a worktree, before the branch has a PR. Work in that worktree. Read the intent as in step 1.8, from the branch name. Do step 3 with `origin/<base>` when the base is pushed, else the local base branch. Then do step 4. Push nothing, post no comment, and cascade nothing. Report the resolution table and the reason for each semantic choice to the caller.
 
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it.
+
 Use the GitHub REST API through `gh api` only. Do not use `gh pr`, `gh repo`, `gh stack` or GraphQL: cloud sessions reject them.
 
 Always **rebase**; never merge the base into the PR branch. Do the steps in order. Each step ends on its completion criterion.
@@ -16,15 +18,18 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 ## 1. Check the PR
 
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git` (`git@github.com:acme/web.git` gives `acme/web`). Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
-2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0].number // empty'`.
+2. With no PR argument, find it: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '[.[] | select(.head.repo.full_name == .base.repo.full_name)][0].number // empty'`. When the branch name is empty (a detached checkout) or there is no PR, stop and report it.
 3. Get the PR facts:
 
    ```sh
-   gh api repos/<repo>/pulls/<pr> --jq '[.number, .html_url, .head.ref, .head.sha, .base.ref, .mergeable, .mergeable_state, .rebaseable, .head.repo.full_name, .base.repo.full_name, .maintainer_can_modify] | @tsv'
+   gh api repos/<repo>/pulls/<pr> --jq '[.number, .html_url, .head.ref, .head.sha, .base.ref, .mergeable, .mergeable_state, .rebaseable, .head.repo.full_name, .base.repo.full_name] | @tsv'
    ```
 
    When `mergeable` or `rebaseable` is `null`, GitHub is still computing it. Wait 5 seconds (`sleep 5`) and ask again, up to 5 times.
-4. **Stop** when the head repo is not the base repo (a fork) and `maintainer_can_modify` is `false`. You cannot push to it.
+4. **Stop** when one of these is true:
+   - The head repo is not the base repo: it is a fork PR.
+   - The head ref is the default branch.
+   - A ref fails the branch name check in `TRUST.md`.
 5. Check whether the **base merged**: a lower PR of the stack has merged, and this branch still holds its commits. Follow [`references/stack.md`](references/stack.md#base-merged). It gives the **new base** and the **upstream** for the rebase.
 6. The PR needs a rebase when one of these is true:
    - it **conflicts**: `mergeable` is `false`, `mergeable_state` is `dirty`, or `rebaseable` is `false`. `mergeable` tests a merge commit only, so a PR can be mergeable and still fail to rebase;
@@ -33,12 +38,13 @@ Always **rebase**; never merge the base into the PR branch. Do the steps in orde
 
    When none is true: without `update`, report "nothing to do: no conflicts" and stop. With `update`, go to step 7.
 7. Record the **old range**: `<old base>..<head sha>`, where `<old base>` is `git merge-base origin/<base ref> <head sha>`. When the base merged, take the old range from [`references/stack.md`](references/stack.md#old-range).
-8. Read the **intent**. Take the spec and slice numbers from the branch name, `<spec#>-<slice#>-<slug>` (`12-14-add-filter` gives spec `#12`, slice `#14`). When the name has no numbers, take the slice from the `Closes #` line of the PR body, and the spec from the slice's `Part of #` line. Read both issue bodies and their `## Spec update` comments:
+8. Read the **intent**. Take the spec and slice numbers from the branch name, `<spec#>-<slice#>-<slug>` (`12-14-add-filter` gives spec `#12`, slice `#14`). When the name has no numbers, take the slice from the `Closes #` line of the PR body, and the spec from the slice's `Part of #` line. Read each issue, with its `## Spec update` comments:
 
    ```sh
-   gh api repos/<repo>/issues/<n> --jq .body
-   gh api --paginate repos/<repo>/issues/<n>/comments --jq '.[].body'
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/read-trusted-issue.sh" <repo> <n>
    ```
+
+   When it exits `1`, take the intent from the commit messages of the PR instead, and say so in the report. Copy each `SKIPPED COMMENT` line into the report.
 
 **Done when:** the PR needs a rebase, and you hold the old range, the rebase target and the intent. Or you stopped with a reason.
 
@@ -130,10 +136,10 @@ Make semantic rows bold so reviewers check them first. When the rebase had no co
 Find the open PRs whose base is this PR's branch:
 
 ```sh
-gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | [.number, .head.ref] | @tsv'
+gh api "repos/<repo>/pulls?base=<head ref>&state=open" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.ref] | @tsv'
 ```
 
-For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Pick the checkout for each PR as step 2 says: the caller's worktree for that PR, or a new worktree.
+The filter leaves out fork PRs: a fork branch named `main` must never make you push to `main`. For each one, do steps 1 to 7 of this skill with `update`. Each one walks to the PRs above it in turn, so the whole stack above this PR gets rebased. Pick the checkout for each PR as step 2 says: the caller's worktree for that PR, or a new worktree.
 
 **Done when:** every open PR above this one is rebased, pushed and commented on, or has a recorded reason why not.
 

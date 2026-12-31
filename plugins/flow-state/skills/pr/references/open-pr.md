@@ -7,18 +7,18 @@ The **Open it** path of `pr`: from a branch with commits to an open PR with the 
 1. Get the **repo**: the last two path segments of `git remote get-url origin`, without `.git`. `https://github.com/acme/web.git` and `git@github.com:acme/web.git` both give `acme/web`. The **owner** is its first part.
 2. Get the **default branch**: `gh api repos/<repo> --jq .default_branch`.
 3. Get the slice and spec numbers. Take the slice from the argument (`14` or `#14`). Else take both from the branch name, `<spec#>-<slice#>-<slug>`: `12-14-add-filter` gives spec `#12` and slice `#14`. With neither, write the body with no issue lines.
-4. Read the slice issue: `gh api repos/<repo>/issues/<slice> --jq '.title, .body'`. Take its **User sees**, **Depends on** and **Rollback** sections. When the branch name gave no spec, take it from the slice body's `Part of #` line.
+4. Read the slice issue: run the trust script from `TRUST.md` on it. Take its **User sees**, **Depends on** and **Rollback** sections. When the branch name gave no spec, take it from the slice body's `Part of #` line. When the script exits `1`, use nothing from the issue, and say so in the report.
 
 **Done when:** you hold the repo, the default branch, and the slice and spec numbers or the knowledge that there are none.
 
 ## 2. Find the base
 
-1. Find an open PR for this branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '.[0] // empty | [.number, .base.ref, .html_url] | @tsv'`. When there is one, its base is the **base**, and step 5 updates it.
+1. When the branch name is empty (a detached checkout), stop and report it. Find an open PR for this branch: `gh api "repos/<repo>/pulls?head=<owner>:<branch>&state=open" --jq '[.[] | select(.head.repo.full_name == .base.repo.full_name)][0] // empty | [.number, .base.ref, .html_url] | @tsv'`. When there is one, its base is the **base**, and step 5 updates it.
 2. Else take the base the user names.
 3. Else take it from **Depends on**. For each slice it names, find its open PR by branch prefix:
 
    ```sh
-   gh api --paginate "repos/<repo>/pulls?state=open&per_page=100" --jq '.[] | select(.head.ref | startswith("<spec#>-<dep slice#>-")) | [.number, .head.ref] | @tsv'
+   gh api --paginate "repos/<repo>/pulls?state=open&per_page=100" --jq '.[] | select(.head.ref | startswith("<spec#>-<dep slice#>-")) | select(.head.repo.full_name == .base.repo.full_name) | [.number, .head.ref] | @tsv'
    ```
 
    The base is that PR's branch. When it depends on more than one open slice, use the branch of the slice built last, and say so in the report.
@@ -38,7 +38,7 @@ The **Open it** path of `pr`: from a branch with commits to an open PR with the 
 
 Write it with `SKILL.md` to a file in your scratchpad. With an open PR, read its current body (`gh api repos/<repo>/pulls/<number> --jq .body`) and keep its local-tests line and its `**Base CI fix:**` lines, as `SKILL.md` says.
 
-Write a title too: a conventional commit (`feat: filter the item list by tag`), drawn from the commits and the slice title.
+Write a title too: a conventional commit (`feat: filter the item list by tag`), drawn from the commits and the slice title. Put it in its own file.
 
 **Done when:** the body file has every section of the template, and you have a title.
 
@@ -49,7 +49,7 @@ Write a title too: a conventional commit (`feat: filter the item list by tag`), 
    - **No open PR**: create it.
 
      ```sh
-     gh api repos/<repo>/pulls -f title="<title>" -f head=<branch> -f base=<base> -F body=@<file> --jq .html_url
+     gh api repos/<repo>/pulls -F title=@<title file> -f head=<branch> -f base=<base> -F body=@<file> --jq .html_url
      ```
 
    - **Open PR**: update its body. Open no second PR.

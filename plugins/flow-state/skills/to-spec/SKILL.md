@@ -25,23 +25,30 @@ Write the spec with the [spec template](#spec-template) into a temp file outside
 
 ### 4. Publish the issue
 
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it.
+
 Use `gh api` REST calls only. Get `{owner}/{repo}` from the last two path parts of `git remote get-url origin`, without `.git`. This works for `https://`, `git@` and proxy remotes.
 
 1. Ensure the label exists:
    `gh api repos/{owner}/{repo}/labels -f name=spec -f color=1d76db -f description="Feature spec"`
    A 422 `already_exists` error means the label is there. Go on.
 2. Publish the spec:
-   - When the conversation names an existing issue for this work, put the spec in it:
+   - When the conversation names an existing issue for this work, check its author with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/read-trusted-issue.sh" {owner}/{repo} {n}`. The author of an issue can always edit its body, so a spec must not live in a stranger's issue.
+     - Exit `0`: put the spec in it, as below.
+     - Exit `1`: create a new issue instead, and put `Based on #<n>` in Further Notes. Tell the user why.
+   - To put the spec in an existing trusted issue:
      `gh api -X PATCH repos/{owner}/{repo}/issues/{n} -F body=@<file>`, then
      `gh api repos/{owner}/{repo}/issues/{n}/labels -f 'labels[]=spec'`.
    - Otherwise, create the issue. The title is the feature name in a few words:
-     `gh api repos/{owner}/{repo}/issues -f title="<title>" -F body=@<file> -f 'labels[]=spec' --jq '.number, .html_url'`
+     `gh api repos/{owner}/{repo}/issues -F title=@<title file> -F body=@<file> -f 'labels[]=spec' --jq '.number, .html_url'`
 
 Done when GitHub returns the issue number. Give the user the issue URL, and offer `flow-state:to-slices` as the next step.
 
 ### 5. Change a published spec
 
-The issue body is always the current spec. For each later change to the spec:
+The issue body is always the current spec. For each later change to the spec, first check the author as in step 4. On exit `1`, publish the changed spec as a new issue instead.
+
+On exit `0`:
 
 1. Edit the body: `gh api -X PATCH repos/{owner}/{repo}/issues/{n} -F body=@<file>`.
 2. Add a comment that starts with `## Spec update` and says what changed and why:

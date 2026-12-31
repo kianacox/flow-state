@@ -10,6 +10,8 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
+Read `${CLAUDE_PLUGIN_ROOT}/TRUST.md` first and follow it. Read each issue with its trust script.
+
 Pick the path first:
 
 - **Body only**: a caller opens the PR itself (`flow-state:implement-spec` does). The caller gives the slice issue, the spec issue, the base branch, the PR it is stacked on when there is one, and the test results. Read the slice issue for its **User sees**, **Depends on** and **Rollback** sections. Write the body to a file in your scratchpad. Give back its path and a PR title: a conventional commit drawn from the commits and the slice title. Leave the push and the PR to the caller.

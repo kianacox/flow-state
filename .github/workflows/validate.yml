@@ -9,6 +9,21 @@ permissions:
   contents: read
 
 jobs:
+  scripts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: /bin/bash --version
+      - run: |
+          for test in tests/*.test.sh; do
+            echo "== $test"
+            /bin/bash "$test"
+          done
+
   validate:
     runs-on: ubuntu-latest
     steps:
