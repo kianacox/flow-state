@@ -117,9 +117,12 @@ It links the longest chain of each stack, from the bottom. On a repeated run it 
 - `OUTSIDE #10: base <branch>`: the stack branches here, and this PR is not on the linked chain. Its base stays as it is.
 - `SINGLE #11: base <branch>`: this PR has no stack, so there is nothing to link.
 - `FAILED #7 #8: <reason>`: these PRs are not linked.
+- `UNKNOWN #7 (stack 12) #8: <reason>`: nobody knows if these PRs are linked. Never treat them as not linked.
 - `SKIPPED #6: <reason>`: this PR is merged, closed or from a fork.
 
-When a line says `FAILED`, run the script once more, and keep the output of the last run. A failure never stops the run: go to the hand-off.
+`(stack 12)` after a PR means that GitHub said the PR is in that GitHub stack. An `OUTSIDE` PR can be in a GitHub stack of its own.
+
+When a line says `FAILED` or `UNKNOWN`, run the script once more, and keep the output of the last run. A failure never stops the run: go to the hand-off.
 
 Done when the script has run for the PRs of every slice from step 1.
 
@@ -135,11 +138,16 @@ Check each PR's CI state fresh, then report to the user:
 - **Added dependencies.** Each dependency the join rule added.
 - **Prevention.** The prevention recommendations from every **Fix its CI**, with duplicates merged and the run counts added, ranked by count. Ask whether to apply them.
 - **Existing bypasses.** Each suspect that **Fix its CI** found in the checks, with duplicates merged. No agent changed them.
-- **GitHub stacks.** From the output of **Link the stacks**: the PRs of each GitHub stack, bottom to top. Then each `OUTSIDE` PR with its base. For each `FAILED` line, give the reason and the steps to link the PRs by hand. When the reason is that the base is not the default branch, tell the user to retarget that PR first.
+- **GitHub stacks.** From the output of **Link the stacks**: the PRs of each GitHub stack, bottom to top. Then each `OUTSIDE` PR with its base, and its own GitHub stack when the line shows one. For each `UNKNOWN` line, give the reason and any stack number, and tell the user to look for a stack on the page of each PR before a merge. For each `FAILED` line, give the reason. When the reason is that the base is not the default branch, tell the user to retarget that PR first. Then give the steps to link the PRs by hand:
   1. Open one of the PRs on GitHub. GitHub shows a banner on open PRs whose branches line up.
   2. Select the banner, and check the PRs in the preview. It lists them from top to bottom.
   3. Confirm.
-- **How to merge.** Say which of these ways fits each stack, in this order. An `OUTSIDE` PR is not in the GitHub stack below it, so way 2 fits it, after the PR below it has merged. A `SINGLE` PR merges on its own.
+- **How to merge.** Say which of these ways fits each stack, in this order. A `SINGLE` PR merges on its own.
+  - **`OUTSIDE` PR with no stack number:** way 2, after the PR below it has merged.
+  - **`OUTSIDE` PR with a stack number:** merge the PR below its GitHub stack first. Then check the base of the stack's bottom PR. When it is the default branch, way 1 fits. When it is not, GitHub refuses a retarget while the PR is linked. Take the stack apart with `gh api -X POST repos/{owner}/{repo}/stacks/{stack number}/unstack`, retarget the bottom PR, and link the PRs again with the banner.
+  - **`UNKNOWN` PR:** give none of the ways. Tell the user to merge it only after the check on its page: way 2 or 3 on a linked PR can land the whole stack.
+
+  The ways:
   1. **GitHub stack:** merge bottom-up, one PR at a time. Or merge the top PR to land the whole stack.
   2. **No GitHub stack, bottom-up:** merge the bottom PR. Before you merge the next one, make sure that its base is the default branch. If GitHub did not retarget it, do it yourself: `gh api -X PATCH repos/{owner}/{repo}/pulls/{number} -f base=<default branch>`. Without this, the PR shows as merged but its code never reaches the default branch.
   3. **No GitHub stack, top-down:** merge each PR into the one below it, and the bottom one into the default branch last. The `Closes` lines work only for a merge into the default branch, so close the other slice issues by hand.

@@ -235,20 +235,20 @@ pull_request 7 a main 3
 pull_request 8 b a 3
 pull_request 9 c b
 github_has 3 7 8
-refuse POST repos/acme/web/stacks/3/add "Conflict (HTTP 409)"
+refuse POST repos/acme/web/stacks/3/add "Validation Failed (HTTP 422)"
 link 7 8 9
 expect_exit 0
 expect_report "STACK 3: #7 #8
-FAILED #9: Conflict (HTTP 409)"
+FAILED #9: Validation Failed (HTTP 422)"
 
-start_scenario "an unreadable stack is reported, not linked again"
+start_scenario "an unreadable stack leaves its PRs in an unknown state, not unlinked"
 pull_request 7 a main 3
 pull_request 8 b a 3
 refuse GET repos/acme/web/stacks/3 "Bad Gateway (HTTP 502)"
 link 7 8
 expect_exit 0
 expect_writes ""
-expect_report "FAILED #7 #8: Bad Gateway (HTTP 502)"
+expect_report "UNKNOWN #7 (stack 3) #8 (stack 3): Bad Gateway (HTTP 502)"
 
 start_scenario "nothing is linked while a PR is unreadable, because the longest chain is unknown"
 pull_request 7 a main
@@ -257,7 +257,7 @@ refuse GET repos/acme/web/pulls/9 "Bad Gateway (HTTP 502)"
 link 7 8 9
 expect_exit 0
 expect_writes ""
-expect_report "FAILED #7 #8 #9: cannot read #9: Bad Gateway (HTTP 502)"
+expect_report "UNKNOWN #7 #8 #9: cannot read #9: Bad Gateway (HTTP 502)"
 
 start_scenario "PRs whose bases form a loop are reported"
 pull_request 7 a b
@@ -265,6 +265,65 @@ pull_request 8 b a
 link 7 8
 expect_exit 0
 expect_report "FAILED #7 #8: no PR of this chain is based on the default branch"
+
+start_scenario "an unreadable PR keeps the stacks and skips that the other PRs gave"
+pull_request 6 z main null closed 2026-12-31T00:00:00Z
+refuse GET repos/acme/web/pulls/7 "Bad Gateway (HTTP 502)"
+pull_request 8 b a 3
+link 6 7 8
+expect_writes ""
+expect_report "SKIPPED #6: merged
+UNKNOWN #7 #8 (stack 3): cannot read #7: Bad Gateway (HTTP 502)"
+
+for error in "Bad Gateway (HTTP 502)" "error connecting to api.github.com" "Pull requests #7, #8 are already part of a stack (HTTP 422)"; do
+  start_scenario "a new link that GitHub may have made is unknown: $error"
+  pull_request 7 a main
+  pull_request 8 b a
+  refuse POST repos/acme/web/stacks "$error"
+  link 7 8
+  expect_exit 0
+  expect_report "UNKNOWN #7 #8: $error"
+done
+
+start_scenario "an addition that clashes with another change is unknown"
+pull_request 7 a main 3
+pull_request 8 b a 3
+pull_request 9 c b
+github_has 3 7 8
+refuse POST repos/acme/web/stacks/3/add "Conflict (HTTP 409)"
+link 7 8 9
+expect_report "STACK 3: #7 #8
+UNKNOWN #9: Conflict (HTTP 409)"
+
+start_scenario "a chain that holds linked PRs is never called unlinked"
+pull_request 7 a gone
+pull_request 8 b a 4
+pull_request 9 c b 4
+link 7 8 9
+expect_writes ""
+expect_report "UNKNOWN #7 #8 (stack 4) #9 (stack 4): the base of #7 is gone, not the default branch main"
+
+start_scenario "a PR outside the chain shows the stack it is in"
+pull_request 7 a main 3
+pull_request 8 b a 3
+pull_request 9 c a 4
+pull_request 10 d c 4
+github_has 3 7 8
+link 7 8 9 10
+expect_writes ""
+expect_report "STACK 3: #7 #8
+OUTSIDE #9 (stack 4): base a
+OUTSIDE #10 (stack 4): base c"
+
+start_scenario "a stack with a closed PR in the middle is reported once"
+pull_request 7 a main 3
+pull_request 8 b a 3 closed
+pull_request 9 c b 3
+github_has 3 7 9
+link 7 8 9
+expect_writes ""
+expect_report "SKIPPED #8: closed
+STACK 3: #7 #9"
 
 for arguments in "" "acme/web" "acme 7" "acme/web 7;id" "acme/web #7"; do
   start_scenario "bad arguments are refused: $arguments"

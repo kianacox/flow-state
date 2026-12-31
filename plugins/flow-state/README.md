@@ -25,8 +25,8 @@ flow-state collects no data and sends nothing to a service of its own. It has no
 
 ### Network
 
-- **GitHub:** the skills call GitHub through `gh`. They read and write issues, sub-issues, pull requests, comments, check runs, workflow runs, rulesets and repo settings in the repo you work in. `setting-up-repo` also reads your login, your user or organisation plan, and public release data of the GitHub Actions it sets up.
-- **Bundled scripts:** `read-trusted-issue.sh` and `wait-for-checks.sh` call GitHub through `gh`. No other bundled script makes a network call of its own.
+- **GitHub:** the skills call GitHub through `gh`. They read and write issues, sub-issues, pull requests, GitHub stacks, comments, check runs, workflow runs, rulesets and repo settings in the repo you work in. `setting-up-repo` also reads your login, your user or organisation plan, and public release data of the GitHub Actions it sets up.
+- **Bundled scripts:** `read-trusted-issue.sh`, `wait-for-checks.sh` and `link-prs-as-stack.sh` call GitHub through `gh`. No other bundled script makes a network call of its own.
 - **Your repo's commands:** the skills run the install, lint, typecheck and test commands that your repo defines. These can download packages.
 - **New tools and audits:** `setting-up-repo` installs the tools you agree. It also runs your package manager's audit command, for example `npm audit`. That command can send your dependency names and versions to the package registry.
 - **Documentation:** an agent can read public documentation when a task needs it.
